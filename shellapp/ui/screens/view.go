@@ -86,6 +86,7 @@ func (m *MainScreen) renderEmptyMain() string {
 		cmd("hittable -i <file>", "import a Postman or Insomnia collection"),
 		cmd("hittable -e postman", "export hittable/ as a Postman collection"),
 		cmd("hittable -e insomnia", "export hittable/ as an Insomnia collection"),
+		cmd("hittable run <path>", "send .hit files without the UI (--json)"),
 		modelRow,
 		cmd("hittable uninstall", "remove hittable from this machine"),
 		cmd("hittable -h", "all options"),

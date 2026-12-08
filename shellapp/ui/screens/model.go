@@ -330,33 +330,13 @@ func (m *MainScreen) OpenFile(path string) {
 // above it, so a request sent from here behaves as it does in the project.
 func (m *MainScreen) EnterSingleFile(path string) {
 	m.SingleFile = true
-	if env := findEnv(filepath.Dir(path)); env != "" {
+	if env := hitfile.FindEnv(filepath.Dir(path)); env != "" {
 		m.EnvPath, m.HittableDir = env, filepath.Dir(env)
 		envPathGlobal = env
 		m.EnvData = hitfile.LoadEnv(env)
 	}
 	m.openFileRaw(path)
 	m.SetSize(m.Width, m.Height)
-}
-
-// findEnv walks up from dir to the closest hittable/env.json: either dir is
-// inside a hittable/ folder, or a parent holds one.
-func findEnv(dir string) string {
-	for {
-		if filepath.Base(dir) == "hittable" {
-			if p := filepath.Join(dir, "env.json"); fileExists(p) {
-				return p
-			}
-		}
-		if p := filepath.Join(dir, "hittable", "env.json"); fileExists(p) {
-			return p
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			return ""
-		}
-		dir = parent
-	}
 }
 
 func fileExists(p string) bool {

@@ -4,6 +4,12 @@ All notable changes to Hittable will be documented in this file.
 
 ## [Unreleased]
 
+### v3.6 — `hittable run` (see content/docs/shellapp-cli.md)
+- **Send requests from the command line:** `hittable run <file | folder | pattern>...` runs one `.hit`, every `.hit` in a folder (path order), or a pattern, one at a time, and prints each response and a summary.
+- **For scripts, CI and AI agents:** `--json` prints one JSON object per request plus a summary; exit status 0 when every request returns 2xx, 1 when any fails, 2 when nothing matched.
+- **Safe to share output:** values from `env.local.json` print as `«KEY»`; production environments refuse state-changing requests without `--yes`; `.hit` files are only updated with `--save`.
+- `--var KEY=VALUE`, `--headers`, `--max-body`, `--bail`.
+
 ### v3.5 — VS Code extensions in the terminal app (see content/docs/shellapp-extensions.md)
 - **Extensions panel** (`alt+x`): search Open VSX, install with dependencies (SHA-256 and Ed25519 signature checked, the newest stable build that fits this platform and API), update, enable/disable, uninstall. Each extension's page has its icon (a real image in kitty and Ghostty), installs, rating, licence, a live setup checklist, and Details (README) / Features / Changelog tabs. Sections fold; the pane under the pointer takes the keys.
 - **Extensions run in the editor:** diagnostics, completions, hover, go to definition and references, rename, quick fixes, formatting, signature help, symbols, commands (`alt+p`), status bar items, progress, tree views, and HTML panels in the browser. Themes and snippets apply without Node.

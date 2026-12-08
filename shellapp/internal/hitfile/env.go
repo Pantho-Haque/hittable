@@ -61,3 +61,34 @@ func NeedsConfirmation(method string, env map[string]string) bool {
 	}
 	return true
 }
+
+// LocalEnv reads only the env.local.json beside envPath: the values that must
+// stay out of git, and out of anything printed for another tool to read.
+func LocalEnv(envPath string) map[string]string {
+	return readFlatMap(filepath.Join(filepath.Dir(envPath), LocalEnvFile))
+}
+
+// FindEnv walks up from dir to the closest hittable/env.json: either dir is
+// inside a hittable/ folder, or a parent holds one. "" when there is none.
+func FindEnv(dir string) string {
+	for {
+		if filepath.Base(dir) == "hittable" {
+			if p := filepath.Join(dir, "env.json"); isFile(p) {
+				return p
+			}
+		}
+		if p := filepath.Join(dir, "hittable", "env.json"); isFile(p) {
+			return p
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
+func isFile(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && !fi.IsDir()
+}

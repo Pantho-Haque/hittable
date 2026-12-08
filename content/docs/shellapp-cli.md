@@ -14,6 +14,10 @@ hittable -e insomnia           # export hittable/ as <folder>.insomnia.json
 hittable -e postman -o x.json  # choose the output file
 hittable --icons emoji .       # emoji file icons instead of Nerd Font glyphs
 
+hittable run api/login.hit     # send one request, print the response
+hittable run hittable/users/   # send every .hit under users/, then a summary
+hittable run hittable/ --json  # one JSON line per request, for scripts, CI and AI agents
+
 hittable model enable          # download a local model for commit messages (asks first)
 hittable model status          # what is installed, how much disk, is it running
 hittable model disable         # stop the server, free the memory, keep the files
@@ -49,6 +53,52 @@ Export without a `hittable/` folder fails with a pointer to `hittable init` or a
 ## `hittable init [path]`
 
 Creates `hittable/testcollection/test.hit` (a real, runnable request), `hittable/notes/sample.md` and `hittable/env.json`. If `hittable/` already exists it says so and exits 0 without touching anything. See [Project format](/docs/project-format) for the files it writes.
+
+## `hittable run <file | folder | pattern>...`
+
+Sends requests without opening the app and prints each response, then a summary. Use it in scripts, CI, git hooks, or let an AI agent (Claude Code, Cursor, Codex) run it and read the output.
+
+```sh
+hittable run hittable/users/create.hit                 # one request
+hittable run hittable/users/                           # every .hit under users/, in path order
+hittable run 'hittable/users/*.hit'                    # a pattern (quoted: hittable expands it)
+hittable run hittable/auth/login.hit hittable/users/   # in the order given
+hittable run hittable/ --json                          # machine-readable output
+hittable run hittable/ --var BASE_URL=http://localhost:4000
+```
+
+```
+GET    hittable/users/list.hit  ✓ 200 OK · 41 ms · 312 B
+[
+  { "id": 1, "name": "Ada" }
+]
+
+POST   hittable/users/create.hit  ✗ 422 Unprocessable Entity · 63 ms · 30 B
+{
+  "error": "email is required"
+}
+
+2 requests · 1 passed · 1 failed · 110 ms
+```
+
+- **Order:** arguments run in the order given; a folder runs every `.hit` under it sorted by path (hidden folders skipped). A file named twice runs once. Requests run one at a time.
+- **Variables:** each file uses the closest `hittable/env.json` above it with `env.local.json` on top, as the app does, then any `--var`.
+- **Secrets:** values from `env.local.json` (4 characters or longer) are printed as `«KEY»` in URLs, headers, bodies and errors, so a log or an AI agent reading the output never sees them.
+- **Pass / fail:** a request passes when it returns 2xx. A 4xx/5xx, a network error, an invalid file or a refused request fails.
+- **Production:** with `HITTABLE_PRODUCTION=true`, POST, PUT, PATCH and DELETE are refused (and fail) unless `--yes` is given. GET, HEAD and OPTIONS go out.
+- **Files are not changed** unless `--save` is given, so a CI run leaves `git status` clean.
+
+| Flag | Meaning |
+| :--- | :--- |
+| `--json` | one JSON object per line: `{"type":"result","path","method","url","ok","status","statusText","durationMs","sizeBytes","headers","body",…}` per request (`error`, `unknownVars`, `bodyTruncated` when they apply), then `{"type":"summary","total","passed","failed","skipped","durationMs"}`. `body` is the parsed JSON when the response is JSON and fits `--max-body`, otherwise text |
+| `--var KEY=VALUE` | set a variable over `env.json` and `env.local.json`; repeatable |
+| `--max-body <bytes>` | print at most this much of each body (default 16000); `0` prints all |
+| `--headers` | also print response headers |
+| `--save` | write each response into its `.hit` file, as the app's send does |
+| `-y`, `--yes` | allow state-changing requests to a production environment |
+| `--bail` | stop at the first failure; the rest count as skipped |
+
+Exit status: `0` every request passed, `1` any failed or was skipped, `2` no `.hit` files matched or a flag was wrong.
 
 ## `hittable model …`
 
@@ -129,4 +179,4 @@ A missing, unreadable or malformed file is never fatal: you get the defaults and
 
 ## Exit codes and output
 
-The TUI runs in the alternate screen with full mouse tracking. CLI subcommands (`init`, `-e`, `model`, `update`, `uninstall`) print plain text and exit non-zero on failure, so they are safe in scripts.
+The TUI runs in the alternate screen with full mouse tracking. CLI subcommands (`init`, `run`, `-e`, `model`, `update`, `uninstall`) print plain text and exit non-zero on failure, so they are safe in scripts. `run` has its own exit codes, listed above.

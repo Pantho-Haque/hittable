@@ -98,6 +98,8 @@ hittable -e postman            # export hittable/ (<folder>.postman_collection.j
 hittable -e insomnia           # export hittable/ (<folder>.insomnia.json)
 hittable -e postman -o x.json  # choose the output file
 hittable --icons emoji .       # emoji file icons instead of Nerd Font glyphs
+hittable run api/login.hit     # send one request without the UI, print the response
+hittable run hittable/users/   # send every .hit under users/, then a summary (--json for scripts/agents)
 hittable uninstall             # remove hittable from this machine
 hittable -h                    # all options
 ```
@@ -117,6 +119,13 @@ Import puts the collection under `hittable/<Collection name>/` with folders as
 directories, requests as `.hit` files, and variables merged into `hittable/env.json`
 (existing keys are kept). Postman `{{var}}` and Insomnia `{{ _.var }}` become `<<var>>`;
 scripts, unsupported auth types and cookie jars are dropped and reported.
+
+`run` sends requests without the UI: files, folders (every `.hit` under them, in path
+order) or quoted patterns, in the order given, one at a time. Each file uses the closest
+`hittable/env.json` with `env.local.json` on top, then `--var KEY=VALUE`. Values from
+`env.local.json` print as `«KEY»`. `--json` prints one JSON object per request and a summary
+line; `--headers`, `--max-body`, `--save`, `--yes` (production) and `--bail` are in
+`hittable run -h`. Exit status 0 = all 2xx, 1 = something failed, 2 = nothing to run.
 
 `uninstall` refuses while another hittable is running. Otherwise it removes `~/.hittable`
 (including anything `model enable` downloaded and every installed extension) and then deletes the binary from

@@ -20,6 +20,8 @@ func run(t *testing.T, args ...string) (string, error) {
 	t.Setenv("HITTABLE_AI", "0")
 	flagImport, flagExport, flagOut, flagIcons = "", "", "", "nerd"
 	flagModelYes, flagModelDryRun = false, false
+	flagRunJSON, flagRunVars, flagRunMaxBody = false, nil, 16000
+	flagRunHeaders, flagRunSave, flagRunYes, flagRunBail = false, false, false, false
 	// cobra keeps --help / --version set on the command between Executes.
 	var reset func(c *cobra.Command)
 	reset = func(c *cobra.Command) {
@@ -225,7 +227,7 @@ func TestCLIVersionAndHelp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"init", "-i collection.json", "-e postman", "-e insomnia", "model enable", "update", "uninstall", "--icons", "--out"} {
+	for _, want := range []string{"init", "-i collection.json", "-e postman", "-e insomnia", "model enable", "update", "uninstall", "--icons", "--out", "hittable run", "--json"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help missing %q", want)
 		}

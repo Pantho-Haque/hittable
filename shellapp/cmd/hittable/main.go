@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -58,6 +59,11 @@ plain .hit files (shared with the Hittable web app), variables in hittable/env.j
   hittable -e postman          export hittable/ as a Postman collection (<folder>.postman_collection.json)
   hittable -e insomnia         export hittable/ as an Insomnia collection (<folder>.insomnia.json)
   hittable -e postman -o x.json  choose the output file
+
+  hittable run hittable/users/create.hit   send one request, print the response
+  hittable run hittable/users/             send every .hit under users/, then a summary
+  hittable run hittable/ --json            one JSON line per request (scripts, CI, AI agents)
+                                           (hittable run -h: --var, --headers, --save, --yes, --bail)
 
   hittable model enable        download a local model so the Git panel can draft
                                commit messages (asks before using disk / memory)
@@ -304,6 +310,10 @@ func init() {
 
 func main() {
 	if err := rootCmd.Execute(); err != nil {
+		var code exitCode
+		if errors.As(err, &code) {
+			os.Exit(int(code))
+		}
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
 	}

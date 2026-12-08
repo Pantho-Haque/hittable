@@ -44,6 +44,7 @@ below; plain `hittable [path]` opens the directory as-is and never writes anythi
 (folders → directories, requests → `.hit`, variables merged into `env.json`), then opens.
 `hittable -e [postman|insomnia] [-o file]` exports `hittable/` as a collection.
 `hittable uninstall` removes the binary (refuses while another instance runs).
+`hittable run <file|folder|pattern>...` sends requests headless (v3.6, `internal/hitrun`).
 
 The `init` template:
 
@@ -286,6 +287,8 @@ internal/
 │   ├── interpolate.go           # <<KEY>> resolution against env.json
 │   ├── request.go               # .hit -> net/http request, ExecuteAndCapture, AsCurl
 │   └── filebody.go              # @file references in a body (docs/file-uploads.md)
+├── hitrun/
+│   └── hitrun.go                # headless send: Collect files, Run one (env lookup, redaction, prod guard)
 ├── document/
 │   ├── model.go                  # DocumentModel + generation counter + ViewMode
 │   ├── store.go                  # in-memory Map[path]*DocumentModel + Delete
@@ -478,6 +481,24 @@ send binding.
 | Resize markdown split | drag the seam between editor and preview | Markdown split view |
 
 ## 10. Changelog
+
+### v3.6 — `hittable run`
+- `hittable run <file | folder | pattern>...` sends requests without the UI
+  (`cmd/hittable/run.go`) on top of `internal/hitrun`, which the MCP server will
+  reuse. `hitrun.Collect` keeps argument order, walks folders in path order
+  (hidden folders skipped), expands quoted globs and dedupes by absolute path;
+  `hitrun.Run` resolves against `hitfile.FindEnv` (moved from `ui/screens`, which
+  now calls it) + `env.local.json` + `--var`, refuses unsafe methods to a
+  `HITTABLE_PRODUCTION` env without `--yes`, and only writes the response back
+  with `--save`.
+- Every `env.local.json` value of 4+ characters is replaced with `«KEY»` in what
+  is printed (URL, headers, body, errors), longest first — the output is meant to
+  be read by CI logs and AI agents.
+- Output: a status line per request (`✓`/`✗`, status, ms, size), the indented
+  body cut at `--max-body` (16000 bytes, cut on a rune boundary), unknown
+  variables, a summary. `--json` is NDJSON: `type: result` per request and
+  `type: summary`. Exit status 0 / 1 (failed or skipped by `--bail`) / 2 (usage);
+  `main` exits with an `exitCode` error's code without printing `error:`.
 
 ### v3.5.7 — Precise scrolling
 - Scrolling overshot: Bubble Tea v1 builds a frame after every message, and a
