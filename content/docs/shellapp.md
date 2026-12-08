@@ -108,7 +108,7 @@ demo/
 
 Inside the app:
 
-1. Move with <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>j</kbd> <kbd>k</kbd>) in the explorer and press <kbd>⏎</kbd> on `test.hit`. It opens in the **Runner view**: method, URL, Params / Headers / Body tabs, response panel.
+1. Move with <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>j</kbd> <kbd>k</kbd>) in the explorer and press <kbd>⏎</kbd> on `test.hit`. It opens in the **Runner view**: method, URL, Params / Headers / Body / Capture tabs, response panel.
 2. Press <kbd>ctrl+r</kbd> to send. Status, duration, size and the highlighted body appear below. The response is also written into the file's `response` field.
 3. Press <kbd>ctrl+t</kbd> to see the same file as raw JSON in the **Text view**, and again to go back. It is one copy of the content in memory, so the switch is a transformation, never a reload.
 4. Press <kbd>?</kbd> for the complete key reference, <kbd>ctrl+j</kbd> for a shell, <kbd>ctrl+g</kbd> for Git.

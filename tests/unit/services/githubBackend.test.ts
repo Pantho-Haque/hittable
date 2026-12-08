@@ -69,6 +69,10 @@ describe("status (FR-G4)", () => {
     expect(b.changes()).toEqual([]);
     expect(b.hasLocalEnv()).toBe(true);
     expect(text(await b.readFile(path("hittable/env.local.json")))).toContain("secret");
+    // Capture saves with writeFile: still local, still not a change.
+    await b.writeFile(path("hittable/env.local.json"), '{"token":"captured"}');
+    expect(b.status()).toEqual({});
+    expect(b.changes()).toEqual([]);
   });
 
   it("refuses to edit GitHub workflows", async () => {

@@ -68,6 +68,7 @@ type MainScreen struct {
 	URLBar   *requesteditor.URLBar
 	Params   *requesteditor.ParamsTab
 	Headers  *requesteditor.HeadersTab
+	Capture  *requesteditor.CaptureTab
 	Body     *requesteditor.BodyTab
 	Response *responseviewer.ResponseViewer
 	TextEd   *texteditor.TextEditor
@@ -170,6 +171,7 @@ func NewMainScreen(rootDir string, zones *zone.Manager) *MainScreen {
 		URLBar:          urlBar,
 		Params:          params,
 		Headers:         headers,
+		Capture:         requesteditor.NewCaptureTab(),
 		Body:            body,
 		Response:        response,
 		TextEd:          textEd,
@@ -284,6 +286,7 @@ func (m *MainScreen) SetSize(w, h int) {
 	m.URLBar.SetSize(m.MainWidth - 4)
 	m.Params.SetSize(m.MainWidth-4, m.EditorHeight-2)
 	m.Headers.SetSize(m.MainWidth-4, m.EditorHeight-2)
+	m.Capture.SetSize(m.MainWidth-4, m.EditorHeight-2)
 	m.Body.SetSize(m.MainWidth-4, m.EditorHeight-2)
 	m.Response.SetSize(m.MainWidth-4, respInner)
 	m.TextEd.SetSize(m.MainWidth-2, m.MainH-3)

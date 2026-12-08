@@ -92,11 +92,11 @@ func (m *MainScreen) footerText() string {
 				case FocusMethodDropdown:
 					hints = []string{"←/→ choose", "⏎ select", "esc cancel"}
 				case FocusTabBar:
-					hints = []string{"←/→ or 1/2/3 tab", "⏎/↓ edit", "ctrl+r send", "tab next"}
+					hints = []string{"←/→ or 1-4 tab", "⏎/↓ edit", "ctrl+r send", "tab next"}
 				case FocusBody:
-					hints = []string{"type to edit", "alt+1/2/3 tab", "ctrl+l format json", "ctrl+r send", "tab next"}
+					hints = []string{"type to edit", "alt+1-4 tab", "ctrl+l format json", "ctrl+r send", "tab next"}
 					if m.ActiveTab == requesteditor.TabBody {
-						hints = []string{"alt+t body type", "alt+a attach file", "alt+1/2/3 tab", "ctrl+l format json", "ctrl+r send", "tab next"}
+						hints = []string{"alt+t body type", "alt+a attach file", "alt+1-4 tab", "ctrl+l format json", "ctrl+r send", "tab next"}
 					}
 				case FocusResponse:
 					hints = []string{"jk/↑↓ scroll", "g/G top/bottom", "h headers", "ctrl+f search", "ctrl+y copy body", "tab next"}

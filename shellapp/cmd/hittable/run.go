@@ -50,6 +50,12 @@ Variables come from the closest hittable/env.json above each file, with
 env.local.json on top, then --var. Values from env.local.json are printed as
 «KEY», never in full. Requests run one at a time.
 
+A .hit file's "capture" rules ({"TOKEN": "$.data.token"}, "header:Name",
+"cookie:name") save values from a 2xx response into env.local.json, so later
+files in the same run — and every later run — use <<TOKEN>>. Log in first:
+
+  hittable run hittable/auth/login.hit hittable/users/
+
 A request passes when it returns 2xx. Exit status: 0 all passed, 1 any failed,
 2 no .hit files found or bad arguments.
 
@@ -136,6 +142,12 @@ func printResult(out io.Writer, r *hitrun.Result) {
 	for _, v := range r.UnknownVars {
 		fmt.Fprintf(out, "  ! unknown <<%s>> sent as written\n", v)
 	}
+	if len(r.Captured) > 0 {
+		fmt.Fprintf(out, "  captured %s → env.local.json\n", strings.Join(r.Captured, ", "))
+	}
+	for _, w := range r.CaptureWarnings {
+		fmt.Fprintf(out, "  ! capture %s\n", w)
+	}
 	if r.Response == nil {
 		fmt.Fprintln(out)
 		return
@@ -197,6 +209,12 @@ func resultJSON(r *hitrun.Result) map[string]any {
 	}
 	if r.Err != nil {
 		m["error"] = r.Redact(r.Err.Error())
+	}
+	if len(r.Captured) > 0 {
+		m["captured"] = r.Captured
+	}
+	if len(r.CaptureWarnings) > 0 {
+		m["captureWarnings"] = r.CaptureWarnings
 	}
 	if r.Response == nil {
 		return m

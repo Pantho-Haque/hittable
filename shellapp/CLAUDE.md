@@ -135,6 +135,14 @@ Rules:
 - `headers` and `params` are flat JSON objects (string → string), never arrays.
 - `body` is a raw string — may itself contain escaped JSON, or be empty.
 - `response` is `null` until the request has been sent at least once from this file.
+- `capture` (v3.7, optional, omitted when empty, written between `body` and `response`):
+  variable name → `$.jsonpath` | `header:Name` | `cookie:name`. After a 2xx response the
+  values are merged into `env.local.json` (`hitfile.ApplyCapture` / `MergeLocalEnv`; web:
+  `utils/capture.ts`). A path must match exactly one value; `HITTABLE_PRODUCTION` cannot be
+  captured. Both apps run `internal/hitfile/testdata/capture_cases.json` (identical copy in
+  `tests/unit/fixtures/capture.cases.json`, checked by the web test).
+- Unknown keys are kept (`HitFile.Extra`) and written after the known ones, sorted, in both
+  apps — key order is `method url headers params body capture response`, then extras.
 - `<<KEY>>` tokens anywhere in `url`, `headers` values, `params` values, or `body` resolve
   against `env.json`. `env.json` is global: any `.hit` file anywhere under `hittable/`,
   in any nested folder, can reference any key in it.
@@ -286,6 +294,8 @@ internal/
 │   ├── schema_test.go           # round-trip marshal/unmarshal test
 │   ├── interpolate.go           # <<KEY>> resolution against env.json
 │   ├── request.go               # .hit -> net/http request, ExecuteAndCapture, AsCurl
+│   ├── capture.go               # capture rules → values, env.local.json merge (v3.7)
+│   ├── jsonpath.go              # port of the web app's utils/jsonPath.ts, for capture
 │   └── filebody.go              # @file references in a body (docs/file-uploads.md)
 ├── hitrun/
 │   └── hitrun.go                # headless send: Collect files, Run one (env lookup, redaction, prod guard)
@@ -420,8 +430,8 @@ send binding.
 | Method picker         | `enter`         | URL bar focused      |
 | Cycle method          | `ctrl+←` / `ctrl+→` | URL bar focused  |
 | Pick method           | `←/→`, first letter, `enter` | Picker open |
-| Switch tab            | `←/→`, `1/2/3`  | Tab bar focused      |
-| Switch tab            | `alt+1/2/3`     | Editor focused       |
+| Switch tab            | `←/→`, `1-4`    | Tab bar focused (Params · Headers · Body · Capture) |
+| Switch tab            | `alt+1-4`       | Editor focused       |
 | Format body JSON      | `ctrl+l`        | Body tab focused     |
 | Body type             | `alt+t` (`⌥t` sends `†`), click a name on the `type:` line | Body tab focused (json · text · form · multipart · file; sets Content-Type unless it is a custom one) |
 | Attach file           | `alt+a` (`⌥a` sends `å`); in the palette `alt+a` again types a path; `⇥` completes | Body tab focused (find palette in a project, path prompt in single-file mode) |
@@ -481,6 +491,36 @@ send binding.
 | Resize markdown split | drag the seam between editor and preview | Markdown split view |
 
 ## 10. Changelog
+
+### v3.7 — Capture
+- `.hit` files gain an optional `capture` object (§3): after a 2xx response each rule's
+  value is merged into `env.local.json`, so a login request feeds `<<TOKEN>>` to every
+  other request. Sources: `$.path` (`hitfile/jsonpath.go`, a port of the web app's
+  `utils/jsonPath.ts` — parse and query, same errors), `header:Name` (any case),
+  `cookie:name`. A path matching several values is refused rather than resolved by map
+  order, which differs between Go and JS. Values: strings as-is, numbers and booleans as
+  JS `String()`, objects/arrays as compact JSON. Names with `<`, `>` or spaces and
+  `HITTABLE_PRODUCTION` are refused.
+- `HitFile` has its own `MarshalJSON`/`UnmarshalJSON`: unknown keys survive in `Extra`
+  and are written after the known ones, sorted; `capture` is omitted when empty, so
+  existing files are byte-for-byte unchanged. Every `json.Unmarshal` into a `HitFile`
+  (Text view, `sameRequest`, git) keeps them automatically; `currentHit` copies `Extra`
+  across Runner edits.
+- Runner: a fourth tab, **Capture** (`4`, `alt+4`, click), a `jsonTab` with its own hint.
+  `responseMsg` carries the rules as sent; `applyCapture` runs even if the user switched
+  files, writes through the document when `env.local.json` is open (generation + write
+  queue, so the next autosave cannot undo it; `reloadEnv` layers that document's
+  unflushed content), sets the values on `EnvData`, and reports `captured TOKEN` or the
+  first warning in the status line. `MergeLocalEnv` adds `env.local.json` to
+  `hittable/.gitignore` when missing and never replaces a broken file.
+- `hittable run` applies capture after each request (`Result.Captured`,
+  `CaptureWarnings`; `--json` `captured` / `captureWarnings`) and rebuilds the redactor,
+  so the login response prints `«TOKEN»`.
+- Web app: `parseHitFile` / `serializeHitFile` keep unknown keys and `capture` in the same
+  order; a Capture tab (JSON and Table modes, count badge, explanation) in `TabEditor`;
+  `UrlBar` applies capture after a 2xx and calls `saveCaptured` (workspace context: queued
+  behind editor writes, merges, reloads env, updates an open `env.local.json`), with a
+  notice naming what was captured. Extension cookies (`chrome.cookies` list) are read too.
 
 ### v3.6 — `hittable run`
 - `hittable run <file | folder | pattern>...` sends requests without the UI

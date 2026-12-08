@@ -31,10 +31,14 @@ func (m *MainScreen) currentHit() *hitfile.HitFile {
 	h := &hitfile.HitFile{
 		Method: method, URL: url,
 		Headers: m.Headers.GetContent(), Params: m.Params.GetContent(),
-		Body: m.Body.GetContent(),
+		Body: m.Body.GetContent(), Capture: m.Capture.GetContent(),
 	}
 	if existing != nil {
 		h.Response = existing.Response
+		h.Extra = existing.Extra // keys this version does not know survive a Runner edit
+		if h.Capture == nil {
+			h.Capture = existing.Capture // invalid JSON in the tab keeps the last good value
+		}
 		if h.Headers == nil {
 			h.Headers = existing.Headers
 		}

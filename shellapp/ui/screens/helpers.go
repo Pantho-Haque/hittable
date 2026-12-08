@@ -32,9 +32,10 @@ func SetTeaProgram(p *tea.Program) {
 }
 
 type responseMsg struct {
-	path   string
-	result *hitfile.Response
-	err    error
+	path    string
+	result  *hitfile.Response
+	err     error
+	capture map[string]string // the request's capture rules, as sent
 }
 
 type debounceSaveMsg struct{}

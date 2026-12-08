@@ -203,6 +203,20 @@ describe("WorkspaceProvider", () => {
     expect(findNode(ctx().tree, second)).not.toBeNull();
   });
 
+  it("captured values merge into env.local.json, reload the variables and show in the open file", async () => {
+    const ctx = await openedWorkspace();
+    (root.at("hittable/env.json") as FakeFile).content = '{"BASE":"x","TOKEN":"from-env"}';
+    await act(async () => { await ctx().saveCaptured({ TOKEN: "first" }); });
+    expect((root.at("hittable/env.local.json") as FakeFile).content).toBe('{\n  "TOKEN": "first"\n}\n');
+    expect(ctx().envContent.TOKEN).toBe("first"); // env.local.json wins over env.json
+
+    act(() => ctx().setActiveFile(["hittable", "env.local.json"]));
+    await waitFor(() => expect(ctx().rawTextContent).toContain("first"));
+    await act(async () => { await ctx().saveCaptured({ SID: "s-1", TOKEN: "second" }); });
+    expect(ctx().rawTextContent).toBe('{\n  "SID": "s-1",\n  "TOKEN": "second"\n}\n');
+    expect(ctx().envContent).toMatchObject({ BASE: "x", SID: "s-1", TOKEN: "second" });
+  });
+
   it("closing the workspace forgets the folder", async () => {
     const ctx = await openedWorkspace();
     act(() => ctx().closeWorkspace());

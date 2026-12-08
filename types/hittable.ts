@@ -10,6 +10,8 @@ export type THittableCurlJson = {
   headers: string;
   body: string;
   params: string;
+  /** The Capture tab: a JSON object of variable name → $.path, header:Name or cookie:name. */
+  capture?: string;
 };
 
 export type TResponseJson = {

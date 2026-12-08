@@ -26,6 +26,16 @@ func (m *MainScreen) reloadEnv() {
 		return
 	}
 	m.EnvData = hitfile.LoadEnv(m.EnvPath)
+	// An open env.local.json may hold edits (or captured values) the write
+	// queue has not flushed yet; the in-app copy is the fresher one.
+	if doc := m.Store.Get(filepath.Join(filepath.Dir(m.EnvPath), hitfile.LocalEnvFile)); doc != nil {
+		var local map[string]string
+		if json.Unmarshal([]byte(doc.GetContent()), &local) == nil {
+			for k, v := range local {
+				m.EnvData[k] = v
+			}
+		}
+	}
 }
 
 func (m *MainScreen) sendRequestAsync() tea.Cmd {
@@ -69,7 +79,7 @@ func (m *MainScreen) sendRequestAsync() tea.Cmd {
 
 	go func() {
 		result, err := hitfile.ExecuteAndCaptureContext(ctx, &req, envSnap, filepath.Dir(path))
-		send(responseMsg{path: path, result: result, err: err})
+		send(responseMsg{path: path, result: result, err: err, capture: req.Capture})
 	}()
 	return m.Spinner.Tick
 }
@@ -125,6 +135,7 @@ func (m *MainScreen) handleResponseMsg(msg responseMsg) {
 		m.StatusBar = "Request failed: " + msg.err.Error() + note
 		return
 	}
+	note += m.applyCapture(msg.capture, msg.result)
 	if msg.result == nil || msg.path != m.ActiveFile {
 		return
 	}
@@ -155,6 +166,7 @@ func (m *MainScreen) loadHitIntoRunner(h *hitfile.HitFile) {
 	m.Params.SetContent(h.Params)
 	m.Headers.SetContent(h.Headers)
 	m.Body.SetContent(h.Body)
+	m.Capture.SetContent(h.Capture)
 	if h.Response != nil {
 		m.Response.SetResponse(h.Response.Status, h.Response.StatusText,
 			h.Response.DurationMs, h.Response.SizeBytes, h.Response.Ok, bodyText(h.Response.Data))
@@ -197,4 +209,65 @@ func (m *MainScreen) toggleViewMode() {
 		m.focusCurrent()
 	}
 	m.saveAndEnqueue()
+}
+
+// applyCapture saves what a 2xx response yields for the request's capture
+// rules into env.local.json and the live variables, and returns the status
+// line note. It runs even when the user has moved to another file: the
+// rules belong to the request that was sent. An env.local.json open in the
+// app is updated through its document, so the next autosave cannot undo it.
+func (m *MainScreen) applyCapture(rules map[string]string, resp *hitfile.Response) string {
+	cr := hitfile.ApplyCapture(rules, resp)
+	warn := ""
+	if len(cr.Warnings) > 0 {
+		warn = " · capture " + cr.Warnings[0]
+		if len(cr.Warnings) > 1 {
+			warn += fmt.Sprintf(" (+%d more)", len(cr.Warnings)-1)
+		}
+	}
+	if len(cr.Values) == 0 {
+		return warn
+	}
+	if m.EnvPath == "" || !fileExists(m.EnvPath) {
+		return " · capture: no hittable/env.json, so " + strings.Join(cr.Names(), ", ") + " was not saved"
+	}
+	local := filepath.Join(filepath.Dir(m.EnvPath), hitfile.LocalEnvFile)
+	var err error
+	if doc := m.Store.Get(local); doc != nil {
+		err = m.mergeIntoOpenEnv(doc, cr.Values)
+	} else {
+		err = hitfile.MergeLocalEnv(m.EnvPath, cr.Values)
+	}
+	if err != nil {
+		return " · capture: " + err.Error()
+	}
+	if m.EnvData == nil {
+		m.EnvData = map[string]string{}
+	}
+	for k, v := range cr.Values { // env.local.json wins over env.json, so this is the layered result
+		m.EnvData[k] = v
+	}
+	return " · captured " + strings.Join(cr.Names(), ", ") + warn
+}
+
+func (m *MainScreen) mergeIntoOpenEnv(doc *document.DocumentModel, values map[string]string) error {
+	if err := hitfile.EnsureLocalEnvIgnored(filepath.Dir(doc.Path)); err != nil {
+		return err
+	}
+	doc.Lock()
+	out, err := hitfile.MergeEnvJSON([]byte(doc.Content), values)
+	if err != nil {
+		doc.Unlock()
+		return err
+	}
+	content := string(out)
+	doc.SetContent(content)
+	gen := doc.IncGeneration()
+	doc.SetLastFlushed(gen)
+	doc.Unlock()
+	m.WriteQueue.Update(doc.Path, content, gen)
+	if m.ActiveFile == doc.Path {
+		m.TextEd.SetContent(doc.Path, content)
+	}
+	return nil
 }

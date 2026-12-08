@@ -100,6 +100,13 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  // Capture: a login that returns a token and sets a session cookie; a wrong
+  // password is a 401 that must capture nothing.
+  if (path === "/login" && method === "POST") {
+    if (body?.password !== "pw") return send(res, 401, { error: "bad password", token: "WRONG" });
+    return send(res, 200, { data: { token: "tok-e2e-123" } }, { "set-cookie": "sid=sess-e2e-456; Path=/; HttpOnly", "x-request-id": "req-e2e" });
+  }
+
   if (path === "/text") return send(res, 200, "plain text line one\n  indented line two\nhello world");
 
   if (path === "/html") {

@@ -15,7 +15,7 @@ import {
   inferBodyType,
 } from "@/utils/bodyType";
 
-const TABS = ["params", "body", "headers"] as const;
+const TABS = ["params", "body", "headers", "capture"] as const;
 type Tab = (typeof TABS)[number];
 
 type ViewMode = "json" | "table";
@@ -193,6 +193,9 @@ function bodyForType(body: string, from: BodyType, to: BodyType): string {
   return body;
 }
 
+/** A tab's text; capture is optional on the form (share links and imports have none). */
+const tabText = (f: DataSource["formInput"], t: Tab) => f[t] ?? "";
+
 /** Entries in a JSON object, for the tab badge; null when it is not one. */
 function countKeys(json: string | undefined): number | null {
   try {
@@ -227,7 +230,7 @@ export default function TabEditor({
   // Only a JSON body has to be valid JSON; a text or form body is sent as is.
   const isJsonTab = (t: Tab) => t !== "body" || bodyType === "json";
 
-  const currentContent = formInput[activeTab];
+  const currentContent = tabText(formInput, activeTab);
   const jsonError = useMemo(() => {
     if (viewMode !== "json" || !isJsonTab(activeTab)) return null;
     const { error } = formatJson(currentContent);
@@ -237,13 +240,14 @@ export default function TabEditor({
   // Send stays blocked while any tab holds invalid JSON, not just the one
   // being edited.
   useEffect(() => {
-    setError(TABS.filter(isJsonTab).map((t) => formatJson(formInput[t]).error).find(Boolean) ?? null);
-  }, [formInput.params, formInput.body, formInput.headers, bodyType, setError]); // eslint-disable-line react-hooks/exhaustive-deps -- formInput read field by field
+    setError(TABS.filter(isJsonTab).map((t) => formatJson(tabText(formInput, t)).error).find(Boolean) ?? null);
+  }, [formInput.params, formInput.body, formInput.headers, formInput.capture, bodyType, setError]); // eslint-disable-line react-hooks/exhaustive-deps -- formInput read field by field
 
   const [tableEntries, setTableEntries] = useState<Record<string, [string, string][]>>({
     params: [],
     headers: [],
     body: [],
+    capture: [],
   });
 
   // Parse JSON to key-value pairs
@@ -313,7 +317,7 @@ export default function TabEditor({
   const handleViewModeChange = useCallback((mode: ViewMode) => {
     setViewMode(mode);
     if (mode === "table") {
-      syncTableFromJson(activeTab, formInput[activeTab]);
+      syncTableFromJson(activeTab, tabText(formInput, activeTab));
     }
   }, [activeTab, formInput, syncTableFromJson]);
 
@@ -321,7 +325,7 @@ export default function TabEditor({
   const handleTabChange = useCallback((tab: Tab) => {
     setActiveTab(tab);
     if (viewMode === "table") {
-      syncTableFromJson(tab, formInput[tab]);
+      syncTableFromJson(tab, tabText(formInput, tab));
     }
   }, [viewMode, formInput, syncTableFromJson]);
 
@@ -329,11 +333,14 @@ export default function TabEditor({
     if (activeTab === "body") {
       return '{\n  "key": "value"\n}';
     }
+    if (activeTab === "capture") {
+      return '{\n  "TOKEN": "$.data.token",\n  "SID": "cookie:sid"\n}';
+    }
     return '{\n  "Authorization": "Bearer ..."\n}';
   };
 
   const handleBeautify = useCallback(() => {
-    const { output, error: jsonErr } = formatJson(formInput[activeTab]);
+    const { output, error: jsonErr } = formatJson(tabText(formInput, activeTab));
     if (jsonErr) {
       setError(jsonErr);
     } else {
@@ -408,7 +415,7 @@ export default function TabEditor({
       <div className="flex h-10 shrink-0 items-stretch border-b border-(--border) bg-(--surface-3) pl-1 pr-2">
         <div role="tablist" aria-label="Request" className="flex items-stretch">
           {TABS.map((tab) => {
-            const n = tab === "body" ? null : countKeys(formInput[tab]);
+            const n = tab === "body" ? null : countKeys(tabText(formInput, tab));
             const hasBody = tab === "body" && !!formInput.body?.trim();
             return (
               <button
@@ -504,6 +511,14 @@ export default function TabEditor({
         </div>
         </div>
       )}
+      {activeTab === "capture" && (
+        <p className="shrink-0 border-b border-(--border) px-3 py-2 text-[11px] leading-relaxed text-(--muted)">
+          After a 2xx response, each variable is saved to <span className="font-mono text-(--text)">env.local.json</span> (this
+          device only, never committed); use it as <span className="font-mono text-(--text)">{"<<NAME>>"}</span> in any request.
+          Values: <span className="font-mono">$.data.token</span>, <span className="font-mono">header:Name</span> or{" "}
+          <span className="font-mono">cookie:name</span>.
+        </p>
+      )}
       {activeTab === "body" && bodyType === "none" ? (
         <p className="flex-1 flex items-center justify-center p-6 text-xs text-(--muted)">
           This request has no body. Pick JSON, Text or Form to add one.
@@ -532,12 +547,12 @@ export default function TabEditor({
         <KeyValueTable
           entries={currentEntries}
           onChange={handleTableChange}
-          keyPlaceholder={activeTab === "headers" ? "Header name" : activeTab === "params" ? "Param name" : "Key"}
-          valuePlaceholder={activeTab === "headers" ? "Header value" : activeTab === "params" ? "Value" : "Value"}
+          keyPlaceholder={activeTab === "headers" ? "Header name" : activeTab === "params" ? "Param name" : activeTab === "capture" ? "Variable" : "Key"}
+          valuePlaceholder={activeTab === "headers" ? "Header value" : activeTab === "capture" ? "$.data.token, header:Name or cookie:name" : "Value"}
         />
       ) : (
         <JsonEditor
-          value={formInput[activeTab]}
+          value={tabText(formInput, activeTab)}
           onChange={(val) => {
             if (activeTab === "params") {
               const newUrl = modifyUrlForNewParams(formInput.url, val);

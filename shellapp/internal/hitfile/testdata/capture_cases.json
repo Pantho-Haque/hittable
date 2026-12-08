@@ -1,0 +1,19 @@
+[
+  { "name": "string from the body", "response": { "ok": true, "data": { "data": { "token": "eyJ.abc" } } }, "capture": { "TOKEN": "$.data.token" }, "values": { "TOKEN": "eyJ.abc" }, "warn": [] },
+  { "name": "number by index", "response": { "ok": true, "data": { "items": [{ "id": 42 }, { "id": 7 }] } }, "capture": { "ID": "$.items[0].id", "LAST": "$.items[-1].id" }, "values": { "ID": "42", "LAST": "7" }, "warn": [] },
+  { "name": "quoted member name", "response": { "ok": true, "data": { "weird key": "v" } }, "capture": { "W": "$['weird key']", "D": "$[\"weird key\"]" }, "values": { "W": "v", "D": "v" }, "warn": [] },
+  { "name": "booleans, decimals, objects and arrays", "response": { "ok": true, "data": { "b": true, "f": 1.5, "o": { "a": 1 }, "a": [1, "x"] } }, "capture": { "B": "$.b", "F": "$.f", "O": "$.o", "A": "$.a" }, "values": { "B": "true", "F": "1.5", "O": "{\"a\":1}", "A": "[1,\"x\"]" }, "warn": [] },
+  { "name": "HTML characters stay as written", "response": { "ok": true, "data": { "s": "<b>&</b>" } }, "capture": { "S": "$.s" }, "values": { "S": "<b>&</b>" }, "warn": [] },
+  { "name": "recursive descent with one match", "response": { "ok": true, "data": { "a": { "b": { "token": "deep" } } } }, "capture": { "T": "$..token" }, "values": { "T": "deep" }, "warn": [] },
+  { "name": "slice with one element", "response": { "ok": true, "data": { "items": [{ "id": 1 }, { "id": 2 }] } }, "capture": { "FIRST": "$.items[0:1]" }, "values": { "FIRST": "{\"id\":1}" }, "warn": [] },
+  { "name": "header, any case", "response": { "ok": true, "data": {}, "headers": { "X-Request-Id": "req-9" } }, "capture": { "RID": "header:x-request-id", "RID2": "HEADER: X-Request-Id" }, "values": { "RID": "req-9", "RID2": "req-9" }, "warn": [] },
+  { "name": "cookie", "response": { "ok": true, "data": "", "cookies": { "sid": "a81f" } }, "capture": { "SID": "cookie:sid" }, "values": { "SID": "a81f" }, "warn": [] },
+  { "name": "a failed response captures nothing and warns nothing", "response": { "ok": false, "status": 401, "data": { "token": "x" } }, "capture": { "TOKEN": "$.token" }, "values": {}, "warn": [] },
+  { "name": "path that matches nothing", "response": { "ok": true, "data": { "a": 1 } }, "capture": { "T": "$.missing", "OK": "$.a" }, "values": { "OK": "1" }, "warn": ["T"] },
+  { "name": "path that matches several values", "response": { "ok": true, "data": { "items": [{ "id": 1 }, { "id": 2 }] } }, "capture": { "IDS": "$.items[*].id", "DEEP": "$..id" }, "values": {}, "warn": ["DEEP", "IDS"] },
+  { "name": "null value", "response": { "ok": true, "data": { "t": null } }, "capture": { "T": "$.t" }, "values": {}, "warn": ["T"] },
+  { "name": "body that is not JSON", "response": { "ok": true, "data": "plain text" }, "capture": { "T": "$.t" }, "values": {}, "warn": ["T"] },
+  { "name": "missing header and cookie", "response": { "ok": true, "data": {}, "headers": {}, "cookies": {} }, "capture": { "H": "header:X-None", "C": "cookie:none" }, "values": {}, "warn": ["C", "H"] },
+  { "name": "unknown source and bad paths", "response": { "ok": true, "data": { "a": 1 } }, "capture": { "S": "token", "F": "$[?(@.a)]", "U": "$.a[", "E": "" }, "values": {}, "warn": ["E", "F", "S", "U"] },
+  { "name": "unusable names and the production switch", "response": { "ok": true, "data": { "a": "1" } }, "capture": { "A B": "$.a", "<<X>>": "$.a", "HITTABLE_PRODUCTION": "$.a" }, "values": {}, "warn": ["<<X>>", "A B", "HITTABLE_PRODUCTION"] }
+]

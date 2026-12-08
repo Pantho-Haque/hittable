@@ -1037,7 +1037,7 @@ func (m *MainScreen) extKeybinding(key string) (string, any, bool) {
 // keys the app owns in the editor (see §9 of CLAUDE.md).
 var reservedKeys = map[string]bool{
 	"alt+p": true, "alt+h": true, "alt+.": true, "alt+F": true, "alt+shift+f": true, "f2": true, "f8": true, "f12": true, "shift+f12": true,
-	"alt+z": true, "alt+o": true, "alt+f": true, "alt+g": true, "alt+b": true, "alt+t": true, "alt+a": true, "alt+1": true, "alt+2": true, "alt+3": true,
+	"alt+z": true, "alt+o": true, "alt+f": true, "alt+g": true, "alt+b": true, "alt+t": true, "alt+a": true, "alt+1": true, "alt+2": true, "alt+3": true, "alt+4": true,
 	"f1": true, "f3": true, "f5": true,
 }
 

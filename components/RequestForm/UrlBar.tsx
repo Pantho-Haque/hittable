@@ -9,6 +9,8 @@ import { COPY_CURL_EVENT, openTool } from "@/utils/uiEvents";
 import { isProduction, needsConfirmation, targetHost } from "@/utils/productionGuard";
 import { ModalActions, ModalShell } from "@/components/ui/SharedModal";
 import { hittableProxy, isAbortError } from "@/utils/hittableProxy";
+import { applyCapture, parseCaptureRules } from "@/utils/capture";
+import type { TResponseJson } from "@/types";
 import { getParamsfromUrl } from "@/utils/responsePanelUtils";
 import { Loader2, Save, Send, X, TriangleAlert } from "lucide-react";
 import { useCallback, useState, useRef, useEffect, useMemo } from "react";
@@ -28,6 +30,7 @@ export default function UrlBar({ error, dataSource }: { error: string | null; da
     hitPath,
     readFile,
     extensionBinary,
+    saveCaptured,
   } = dataSource;
   const { error: notifyError, success: notifySuccess } = useNotification();
 
@@ -106,6 +109,28 @@ export default function UrlBar({ error, dataSource }: { error: string | null; da
     });
   }
 
+  // The Capture tab: after a 2xx response, save what its rules pick out to
+  // env.local.json (this device only, never committed) so <<NAME>> works in
+  // every other request. Values are never shown, only their names.
+  const captureFrom = useCallback(async (res: TResponseJson) => {
+    const rules = parseCaptureRules(formInput.capture);
+    if (!rules || !Object.keys(rules).length || !res?.ok) return;
+    const { values, warnings } = applyCapture(rules, res);
+    const names = Object.keys(values);
+    const more = warnings.length ? ` Not captured: ${warnings.join("; ")}.` : "";
+    if (!names.length) {
+      notifyError({ title: "Nothing captured", desc: warnings.join("; ") });
+      return;
+    }
+    if (!saveCaptured) return;
+    try {
+      await saveCaptured(values);
+      notifySuccess({ title: `Captured ${names.join(", ")}`, desc: `Saved to env.local.json on this device.${more}` });
+    } catch (err) {
+      notifyError({ title: "Captured values were not saved", desc: (err as Error).message });
+    }
+  }, [formInput.capture, saveCaptured, notifySuccess, notifyError]);
+
   const sendProxyRequest = useCallback(async () => {
     if (abortRef.current) return; // one request at a time; the button is Cancel now
     const controller = new AbortController();
@@ -120,6 +145,7 @@ export default function UrlBar({ error, dataSource }: { error: string | null; da
       // so fall back to measuring the body here.
       const sizeBytes = typeof res.sizeBytes === "number" ? res.sizeBytes : bodyBytes(res.data);
       setProxyResponse({ ...res, durationMs, sizeBytes });
+      await captureFrom(res);
     } catch (err) {
       if (isAbortError(err)) {
         setProxyResponse({ error: "Request cancelled" });
@@ -130,7 +156,7 @@ export default function UrlBar({ error, dataSource }: { error: string | null; da
       abortRef.current = null;
       setProxyLoading(false);
     }
-  }, [setProxyResponse, formInput, extensionAvailable, hitPath, readFile, extensionBinary]);
+  }, [setProxyResponse, formInput, extensionAvailable, hitPath, readFile, extensionBinary, captureFrom]);
 
   // FR-16: against a production environment, anything that changes state is
   // confirmed first. Every way of sending goes through here.

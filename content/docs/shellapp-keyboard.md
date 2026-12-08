@@ -48,8 +48,8 @@ All chords use <kbd>ctrl</kbd> for cross-platform reach. A terminal cannot deliv
 | `tab`, `shift+tab` | URL bar → tabs → editor → response |
 | `⏎` on the URL | method picker (`←/→`, first letter, `⏎`) |
 | `ctrl+←/→` | cycle the method |
-| `←/→`, `1/2/3` | switch Params / Headers / Body when the tab bar has focus |
-| `alt+1/2/3` | switch tabs from inside the editor |
+| `←/→`, `1`–`4` | switch Params / Headers / Body / Capture when the tab bar has focus |
+| `alt+1`–`alt+4` | switch tabs from inside the editor |
 | `ctrl+l` | format the body as JSON |
 | `ctrl+f` | search the response; `⏎`/`n` next, `shift+⏎`/`N` previous |
 | `h` | response headers ⇄ body |
@@ -58,7 +58,7 @@ All chords use <kbd>ctrl</kbd> for cross-platform reach. A terminal cannot deliv
 
 ## Editor
 
-Every editor is the same component: the Text view, the Params / Headers / Body tabs, markdown files, the Git panel's edit mode and the commit-message composer.
+Every editor is the same component: the Text view, the Params / Headers / Body / Capture tabs, markdown files, the Git panel's edit mode and the commit-message composer.
 
 | Key | Action |
 | :--- | :--- |

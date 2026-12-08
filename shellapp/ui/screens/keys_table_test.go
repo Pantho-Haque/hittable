@@ -160,14 +160,14 @@ func TestKeyTabCycle(t *testing.T) {
 	}
 }
 
-// Tab bar: ←/→ and h/l wrap around, 1/2/3 pick.
+// Tab bar: ←/→ and h/l wrap around, 1-4 pick.
 func TestKeyTabBar(t *testing.T) {
 	m, hd := newTestScreen(t)
 	m.openFileRaw(filepath.Join(hd, "a.hit"))
 	ctrl(m, tea.KeyTab)
 	ctrl(m, tea.KeyLeft)
-	if m.ActiveTab != requesteditor.TabBody {
-		t.Errorf("← from Params wraps to Body, got %d", m.ActiveTab)
+	if m.ActiveTab != requesteditor.TabCapture {
+		t.Errorf("← from Params wraps to Capture, got %d", m.ActiveTab)
 	}
 	runes(m, "l")
 	if m.ActiveTab != requesteditor.TabParams {
@@ -178,6 +178,10 @@ func TestKeyTabBar(t *testing.T) {
 	runes(m, "3")
 	if m.ActiveTab != requesteditor.TabBody {
 		t.Errorf("3 picks Body, got %d", m.ActiveTab)
+	}
+	runes(m, "4")
+	if m.ActiveTab != requesteditor.TabCapture {
+		t.Errorf("4 picks Capture, got %d", m.ActiveTab)
 	}
 	ctrl(m, tea.KeyUp)
 	if m.Focus != FocusURLBar {

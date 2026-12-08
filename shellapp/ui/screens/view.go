@@ -132,6 +132,8 @@ func (m *MainScreen) renderRunnerView() string {
 		sections = append(sections, m.Zones.Mark("editor", m.Params.View()))
 	case requesteditor.TabHeaders:
 		sections = append(sections, m.Zones.Mark("editor", m.Headers.View()))
+	case requesteditor.TabCapture:
+		sections = append(sections, m.Zones.Mark("editor", m.Capture.View()))
 	case requesteditor.TabBody:
 		// The type line above and the file list below share the editor box's
 		// rows, keeping at least two (one text row and the status row).
@@ -310,6 +312,7 @@ func (m *MainScreen) renderTabs() string {
 		{"Params", "1", requesteditor.TabParams},
 		{"Headers", "2", requesteditor.TabHeaders},
 		{"Body", "3", requesteditor.TabBody},
+		{"Capture", "4", requesteditor.TabCapture},
 	}
 
 	var parts []string
@@ -326,7 +329,7 @@ func (m *MainScreen) renderTabs() string {
 			style = theme.HoverStyle
 		}
 		label := t.name
-		if t.tab == requesteditor.TabParams && m.Params.InvalidJSON || t.tab == requesteditor.TabHeaders && m.Headers.InvalidJSON {
+		if t.tab == requesteditor.TabParams && m.Params.InvalidJSON || t.tab == requesteditor.TabHeaders && m.Headers.InvalidJSON || t.tab == requesteditor.TabCapture && m.Capture.InvalidJSON {
 			label += " ⚠"
 		}
 		parts = append(parts, m.Zones.Mark("tab_"+t.name, style.Render(fmt.Sprintf("[%s]", label))))
@@ -461,7 +464,7 @@ var helpSections = []struct {
 		{"tab  shift+tab", "url → tabs → editor → response"},
 		{"⏎ on url", "method picker"},
 		{"ctrl+←/→", "cycle method"},
-		{"alt+1/2/3", "params / headers / body"},
+		{"alt+1/2/3/4", "params / headers / body / capture"},
 		{"ctrl+l", "format body JSON"},
 		{"alt+t  ⌥t  click", "body type: json · text · form · multipart · file"},
 		{"alt+a  ⌥a", "attach a file (palette · alt+a again: type a path)"},

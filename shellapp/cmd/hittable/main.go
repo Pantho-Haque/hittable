@@ -63,6 +63,9 @@ plain .hit files (shared with the Hittable web app), variables in hittable/env.j
   hittable run hittable/users/create.hit   send one request, print the response
   hittable run hittable/users/             send every .hit under users/, then a summary
   hittable run hittable/ --json            one JSON line per request (scripts, CI, AI agents)
+  hittable run hittable/auth/login.hit hittable/users/
+                                           log in first: its "capture" rules save the token to
+                                           env.local.json for the requests after it
                                            (hittable run -h: --var, --headers, --save, --yes, --bail)
 
   hittable model enable        download a local model so the Git panel can draft

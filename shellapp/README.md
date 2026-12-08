@@ -72,6 +72,12 @@ A request is one JSON file. Nothing else is stored about it.
 - `response` is `null` until the request has been sent at least once from this file. After
   a send it holds `data`, `status`, `statusText`, `ok`, `headers`, `cookies`, `durationMs`
   and `sizeBytes`.
+- `capture` (optional, the **Capture** tab, `alt+4`) saves values from a 2xx response as
+  variables: `{"TOKEN": "$.data.token", "SID": "cookie:sid", "RID": "header:X-Request-Id"}`.
+  They are merged into `hittable/env.local.json` (git-ignored), so every request can use
+  `<<TOKEN>>` until it expires. A failed response captures nothing; a path must pick exactly
+  one value. Sending from the app, `hittable run` and the web app all apply it the same way.
+- Keys the app does not know are kept and written back after the known ones.
 
 `hittable/env.json` is a flat map, shared by every `.hit` file anywhere under `hittable/`:
 
@@ -178,7 +184,7 @@ instantly. `x` or right-click opens a context menu (new file, new folder, rename
 Drag the `│` separator to resize it.
 
 **Request editor and response viewer.** `.hit` files open in Runner view: a method
-dropdown, a URL bar showing the interpolated URL, and Params / Headers / Body tabs. `ctrl+r`
+dropdown, a URL bar showing the interpolated URL, and Params / Headers / Body / Capture tabs. `ctrl+r`
 sends. The response panel shows status, duration and size, the body highlighted by Chroma,
 a headers view (`h`), and a search overlay (`ctrl+f`) with match highlighting and
 next/previous. On the Body tab, `alt+t` picks the body type (json · text · form ·
@@ -450,8 +456,8 @@ User Settings (JSON) opens the first.
 | Method picker         | `enter`         | URL bar focused      |
 | Cycle method          | `ctrl+←` / `ctrl+→` | URL bar focused  |
 | Pick method           | `←/→`, first letter, `enter` | Picker open |
-| Switch tab            | `←/→`, `1/2/3`  | Tab bar focused      |
-| Switch tab            | `alt+1/2/3`     | Editor focused       |
+| Switch tab            | `←/→`, `1`-`4`  | Tab bar focused (Params · Headers · Body · Capture) |
+| Switch tab            | `alt+1`-`alt+4` | Editor focused       |
 | Format body JSON      | `ctrl+l`        | Body tab focused     |
 | Body type             | `alt+t` (`⌥t`), click a name on the `type:` line | Body tab focused |
 | Attach file           | `alt+a` (`⌥a`); `alt+a` again in the palette types a path, `⇥` completes | Body tab focused |

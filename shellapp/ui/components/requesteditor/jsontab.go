@@ -8,7 +8,10 @@ import (
 	"github.com/hittable/shellapp/ui/components/texteditor"
 )
 
-const jsonHint = `JSON object {"key": "value"}`
+const (
+	jsonHint    = `JSON object {"key": "value"}`
+	captureHint = `{"TOKEN": "$.data.token"} · header:Name · cookie:name → env.local.json after a 2xx`
+)
 
 // jsonTab is a code editor holding a flat string→string JSON object
 // (Params and Headers). Invalid JSON is kept in the buffer and flagged; the
@@ -16,14 +19,15 @@ const jsonHint = `JSON object {"key": "value"}`
 type jsonTab struct {
 	*texteditor.TextEditor
 	path        string
+	hint        string
 	InvalidJSON bool
 }
 
-func newJSONTab(name string) jsonTab {
+func newJSONTab(name, hint string) jsonTab {
 	ed := texteditor.New()
 	ed.SetContent(name, "{}")
-	ed.Hint = jsonHint
-	return jsonTab{TextEditor: ed, path: name}
+	ed.Hint = hint
+	return jsonTab{TextEditor: ed, path: name, hint: hint}
 }
 
 func (j *jsonTab) SetContent(m map[string]string) {
@@ -71,7 +75,7 @@ func (j *jsonTab) validate() {
 func (j *jsonTab) setValid(ok bool) {
 	j.InvalidJSON = !ok
 	if ok {
-		j.Hint = jsonHint
+		j.Hint = j.hint
 	} else {
 		j.Hint = "⚠ invalid JSON — last valid value is kept"
 	}
@@ -86,5 +90,10 @@ func (j *jsonTab) Update(msg tea.Msg) tea.Cmd {
 type ParamsTab struct{ jsonTab }
 type HeadersTab struct{ jsonTab }
 
-func NewParamsTab() *ParamsTab   { return &ParamsTab{newJSONTab("params.json")} }
-func NewHeadersTab() *HeadersTab { return &HeadersTab{newJSONTab("headers.json")} }
+// CaptureTab edits the .hit file's "capture" object: variable name → where
+// its value comes from in a 2xx response.
+type CaptureTab struct{ jsonTab }
+
+func NewParamsTab() *ParamsTab   { return &ParamsTab{newJSONTab("params.json", jsonHint)} }
+func NewHeadersTab() *HeadersTab { return &HeadersTab{newJSONTab("headers.json", jsonHint)} }
+func NewCaptureTab() *CaptureTab { return &CaptureTab{newJSONTab("capture.json", captureHint)} }

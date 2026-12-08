@@ -131,7 +131,7 @@ export const urlInput = (page: Page) => page.getByRole("textbox", { name: "Reque
 export const methodSelect = (page: Page) => page.getByRole("combobox", { name: "HTTP method" });
 // Icon-only on the narrowest screens, where the tooltip "Send (Ctrl/Cmd+Enter)" names it.
 export const sendButton = (page: Page) => page.getByRole("button", { name: /^(Send|Sending…)( \(|$)/ });
-export const editor = (page: Page, tab: "params" | "body" | "headers") =>
+export const editor = (page: Page, tab: "params" | "body" | "headers" | "capture") =>
   page.getByRole("textbox", { name: `${tab} JSON` });
 export const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
 
@@ -170,7 +170,7 @@ export async function openRequest(page: Page, r: RequestFile = {}) {
 }
 
 /** Replace the whole content of a request editor tab. */
-export async function fillTab(page: Page, tab: "params" | "body" | "headers", value: string) {
+export async function fillTab(page: Page, tab: "params" | "body" | "headers" | "capture", value: string) {
   await page.getByRole("tab", { name: tab[0].toUpperCase() + tab.slice(1), exact: true }).click();
   await editor(page, tab).fill(value);
 }

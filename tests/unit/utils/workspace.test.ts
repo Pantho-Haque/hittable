@@ -45,8 +45,40 @@ describe(".hit files", () => {
     for (const bad of ["{oops", "", "null"]) expect(parseHitFile(bad)).toEqual(empty);
   });
 
-  it("drops unknown keys on save", () => {
-    expect(serializeHitFile({ ...hit, extra: 1 } as THitFileContent)).not.toContain("extra");
+  // The same file and expected output as the terminal app's
+  // TestHitFileKeepsUnknownKeysAndCapture (shellapp/internal/hitfile).
+  it("writes capture before response and keeps unknown keys, sorted, after the known ones", () => {
+    const text = `{"method":"POST","url":"<<BASE>>/login","headers":{},"params":{},"body":"","capture":{"TOKEN":"$.data.token"},"response":null,"future":{"x":[1]},"alpha":"a"}`;
+    const parsed = parseHitFile(text);
+    expect(parsed.capture).toEqual({ TOKEN: "$.data.token" });
+    expect(parsed.extra).toEqual({ future: { x: [1] }, alpha: "a" });
+    expect(serializeHitFile(parsed)).toBe(`{
+  "method": "POST",
+  "url": "<<BASE>>/login",
+  "headers": {},
+  "params": {},
+  "body": "",
+  "capture": {
+    "TOKEN": "$.data.token"
+  },
+  "response": null,
+  "alpha": "a",
+  "future": {
+    "x": [
+      1
+    ]
+  }
+}
+`);
+  });
+
+  it("leaves capture out when it is empty, so existing files are unchanged", () => {
+    expect(serializeHitFile({ ...hit, capture: {} })).not.toContain("capture");
+    expect(parseHitFile(serializeHitFile(hit))).not.toHaveProperty("capture");
+  });
+
+  it("an unknown key never overrides a known one", () => {
+    expect(serializeHitFile({ ...hit, extra: { url: "evil" } })).toContain('"url": "<<BASE_URL>>/users/3"');
   });
 });
 

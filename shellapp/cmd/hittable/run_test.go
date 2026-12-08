@@ -156,3 +156,54 @@ func TestRunUsageErrors(t *testing.T) {
 		}
 	}
 }
+
+// Log in, then the next file in the same run uses the captured token; the
+// output names the variable and hides its value.
+func TestRunCaptureOutput(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/login" {
+			io.WriteString(w, `{"token":"tok-cli-999"}`)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer tok-cli-999" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		io.WriteString(w, `{"me":true}`)
+	}))
+	defer srv.Close()
+	root := t.TempDir()
+	t.Chdir(root)
+	for rel, c := range map[string]string{
+		"hittable/env.json":       `{"BASE":"` + srv.URL + `"}`,
+		"hittable/auth/login.hit": `{"method":"POST","url":"<<BASE>>/login","capture":{"TOKEN":"$.token","NOPE":"$.x"}}`,
+		"hittable/users/me.hit":   `{"method":"GET","url":"<<BASE>>/me","headers":{"Authorization":"Bearer <<TOKEN>>"}}`,
+	} {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(p, []byte(c), 0o644)
+	}
+
+	out, err := run(t, "run", "hittable/auth/login.hit", "hittable/users/")
+	if exitOf(err) != 0 {
+		t.Fatalf("exit %v\n%s", err, out)
+	}
+	for _, want := range []string{"captured TOKEN → env.local.json", "! capture NOPE: $.x matched nothing", `"token": "«TOKEN»"`, "2 requests · 2 passed"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "tok-cli-999") {
+		t.Errorf("captured value printed:\n%s", out)
+	}
+
+	out, _ = run(t, "run", "--json", "hittable/auth/login.hit")
+	var line struct {
+		Captured        []string `json:"captured"`
+		CaptureWarnings []string `json:"captureWarnings"`
+	}
+	json.Unmarshal([]byte(strings.SplitN(out, "\n", 2)[0]), &line)
+	if len(line.Captured) != 1 || line.Captured[0] != "TOKEN" || len(line.CaptureWarnings) != 1 {
+		t.Errorf("json: %s", out)
+	}
+}

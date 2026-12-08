@@ -262,7 +262,7 @@ func (m *MainScreen) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.handleTab()
 	case "shift+tab":
 		return m.handleShiftTab()
-	case "alt+1", "alt+2", "alt+3":
+	case "alt+1", "alt+2", "alt+3", "alt+4":
 		if m.ViewMode == ViewRunner && m.ActiveFile != "" {
 			m.ActiveTab = requesteditor.Tab(int(key[4] - '1'))
 			m.Focus = FocusBody
@@ -372,6 +372,8 @@ func (m *MainScreen) focusCurrent() {
 			m.Headers.Focus()
 		case requesteditor.TabBody:
 			m.Body.Focus()
+		case requesteditor.TabCapture:
+			m.Capture.Focus()
 		}
 	case FocusTextEditor:
 		m.TextEd.Focus()
@@ -382,6 +384,7 @@ func (m *MainScreen) blurAll() {
 	m.URLBar.Blur()
 	m.Params.Blur()
 	m.Headers.Blur()
+	m.Capture.Blur()
 	m.Body.Blur()
 	m.TextEd.Blur()
 }
@@ -467,15 +470,17 @@ func (m *MainScreen) handleResponseSearchKey(msg tea.KeyMsg) tea.Cmd {
 func (m *MainScreen) handleTabBarKey(msg tea.KeyMsg) {
 	switch msg.String() {
 	case "left", "h":
-		m.ActiveTab = (m.ActiveTab + 2) % 3
+		m.ActiveTab = (m.ActiveTab + requesteditor.TabCount - 1) % requesteditor.TabCount
 	case "right", "l":
-		m.ActiveTab = (m.ActiveTab + 1) % 3
+		m.ActiveTab = (m.ActiveTab + 1) % requesteditor.TabCount
 	case "1":
 		m.ActiveTab = requesteditor.TabParams
 	case "2":
 		m.ActiveTab = requesteditor.TabHeaders
 	case "3":
 		m.ActiveTab = requesteditor.TabBody
+	case "4":
+		m.ActiveTab = requesteditor.TabCapture
 	case "enter", "down":
 		m.Focus = FocusBody
 		m.focusCurrent()
@@ -513,6 +518,8 @@ func (m *MainScreen) handleBodyKey(msg tea.KeyMsg) tea.Cmd {
 		cmd = m.Headers.Update(msg)
 	case requesteditor.TabBody:
 		cmd = m.Body.Update(msg)
+	case requesteditor.TabCapture:
+		cmd = m.Capture.Update(msg)
 	}
 	m.saveAndEnqueueDebounced()
 	return cmd
@@ -547,6 +554,8 @@ func (m *MainScreen) focusedEditor() *texteditor.TextEditor {
 			return m.Params.TextEditor
 		case requesteditor.TabHeaders:
 			return m.Headers.TextEditor
+		case requesteditor.TabCapture:
+			return m.Capture.TextEditor
 		}
 		return m.Body.TextEditor
 	}

@@ -6,6 +6,8 @@ export type THitFileContent = {
   headers: Record<string, string>;
   params: Record<string, string>;
   body: string;
+  /** Variable name → where its value comes from in a 2xx response ($.path, header:Name, cookie:name). */
+  capture?: Record<string, string>;
   response: {
     data?: unknown;
     status?: number;
@@ -18,6 +20,8 @@ export type THitFileContent = {
     sizeBytes?: number;
     url?: string;
   } | null;
+  /** Keys this version does not know, written back unchanged after the known ones. */
+  extra?: Record<string, unknown>;
 };
 
 export type TEnvFile = Record<string, string>;
@@ -50,4 +54,6 @@ export type DataSource = {
   handleSaveCollection: () => void;
   /** No editing: a repository you cannot push to, or an archived one. */
   readOnly?: boolean;
+  /** Merge values a response yielded for the Capture tab into env.local.json. */
+  saveCaptured?: (values: Record<string, string>) => Promise<void>;
 };

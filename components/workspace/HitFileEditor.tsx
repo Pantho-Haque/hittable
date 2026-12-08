@@ -11,6 +11,7 @@ import ResponsePanel from "@/components/RequestForm/ResponsePanel";
 import { DataSource } from "@/types/workspace";
 import type { WsNode } from "@/services/workspace/backend";
 import { parseHitFile, serializeHitFile } from "@/utils/workspace/hitFileParser";
+import { parseCaptureRules } from "@/utils/capture";
 import SourceEditor from "./SourceEditor";
 import Split from "@/components/ui/Split";
 import useMediaQuery from "@/hooks/useMediaQuery";
@@ -18,7 +19,7 @@ import { useStoredFlag } from "@/utils/prefs";
 import { Columns2, Rows2 } from "lucide-react";
 
 export default function HitFileEditor() {
-  const { rawTextContent, updateRawTextContent, saveRawTextContent, isFileLoaded, activeFile, envContent, readOnly: workspaceReadOnly, fileNotice, backendKind, tree, readWorkspaceFile, addUploadFile } = useWorkspace();
+  const { rawTextContent, updateRawTextContent, saveRawTextContent, isFileLoaded, activeFile, envContent, readOnly: workspaceReadOnly, fileNotice, backendKind, tree, readWorkspaceFile, addUploadFile, saveCaptured } = useWorkspace();
   // In a GitHub repository a send does not write its response into the file:
   // that would mark the request changed after every run and put response data
   // (tokens, personal data) into the next commit. The response still shows;
@@ -54,7 +55,10 @@ export default function HitFileEditor() {
     headers: "{}",
     body: "",
     params: "{}",
+    capture: "{}",
   });
+  // Keys this version does not know, carried through Runner saves unchanged.
+  const extraRef = useRef<Record<string, unknown> | undefined>(undefined);
 
   const [proxyResponse, setProxyResponse] = useState<TResponseJson>(null);
   // A JSON error in Params, Headers or a JSON body blocks Send, as it says.
@@ -75,7 +79,9 @@ export default function HitFileEditor() {
       headers: JSON.stringify(content.headers, null, 2),
       body: content.body,
       params: JSON.stringify(content.params, null, 2),
+      capture: JSON.stringify(content.capture ?? {}, null, 2),
     });
+    extraRef.current = content.extra;
     setProxyResponse(content.response ?? null);
     storedResponseRef.current = content.response ?? null;
     lastSerializedRef.current = serializeHitFile({ ...content, response: content.response ?? null });
@@ -102,8 +108,10 @@ export default function HitFileEditor() {
     } catch {
       return;
     }
+    const capture = parseCaptureRules(formInput.capture);
+    if (!capture) return;
     const response = keepResponseOutOfFile ? storedResponseRef.current : proxyResponse;
-    const serialized = serializeHitFile({ method: formInput.method, url: formInput.url, headers, params, body: formInput.body, response });
+    const serialized = serializeHitFile({ method: formInput.method, url: formInput.url, headers, params, body: formInput.body, capture, response, extra: extraRef.current });
     if (serialized === lastSerializedRef.current) return;
     lastSerializedRef.current = serialized;
     updateRawTextContent(serialized);
@@ -126,7 +134,8 @@ export default function HitFileEditor() {
       parsedContent.url !== formInput.url ||
       !sameJson(parsedContent.headers, formInput.headers) ||
       parsedContent.body !== formInput.body ||
-      !sameJson(parsedContent.params, formInput.params)
+      !sameJson(parsedContent.params, formInput.params) ||
+      !sameJson(parsedContent.capture ?? {}, formInput.capture ?? "{}")
     );
   }, [formInput, parsedContent]);
 
@@ -141,12 +150,14 @@ export default function HitFileEditor() {
         try { return JSON.parse(formInput.params || "{}"); } catch { return {}; }
       })(),
       body: formInput.body,
+      capture: parseCaptureRules(formInput.capture) ?? parsedContent?.capture,
       response: keepResponseOutOfFile ? storedResponseRef.current : proxyResponse,
+      extra: extraRef.current,
     };
     const serialized = serializeHitFile(content);
     updateRawTextContent(serialized);
     saveRawTextContent(serialized);
-  }, [formInput, proxyResponse, keepResponseOutOfFile, updateRawTextContent, saveRawTextContent]);
+  }, [formInput, proxyResponse, keepResponseOutOfFile, parsedContent, updateRawTextContent, saveRawTextContent]);
 
 
   const dataSource: DataSource = {
@@ -165,6 +176,7 @@ export default function HitFileEditor() {
     isUnsaved,
     handleSaveCollection,
     readOnly,
+    saveCaptured,
   };
 
   return (

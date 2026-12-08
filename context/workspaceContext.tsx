@@ -14,6 +14,7 @@ import {
   ENV_PATH,
   findNode,
   isReservedPath,
+  LOCAL_ENV_PATH,
   readEnv,
   type FileStatus,
   type WorkspaceBackend,
@@ -28,6 +29,7 @@ import {
   verifyPermission,
 } from "@/services/workspace/HandleStore";
 import { serializeHitFile } from "@/utils/workspace/hitFileParser";
+import { mergeEnvJson } from "@/utils/capture";
 import { NotificationContext } from "@/context/notifyContext";
 import { classifyFile, editorKind, type EditorKind, type FileView } from "@/utils/workspace/fileKind";
 import { useToolListener } from "@/utils/uiEvents";
@@ -79,6 +81,8 @@ type WorkspaceContextType = {
   readWorkspaceFile: (path: string[]) => Promise<Uint8Array>;
   /** Copy a file from the computer into hittable/files/ under a free name; returns its path. */
   addUploadFile: (file: File) => Promise<string[]>;
+  /** Merge captured values into hittable/env.local.json (this device only) and reload the variables. */
+  saveCaptured: (values: Record<string, string>) => Promise<void>;
 } | null;
 
 /**
@@ -394,6 +398,29 @@ export const WorkspaceProvider = ({ children }: { children: ReactNode }) => {
     await refreshTree();
   }, [refreshTree, setActiveFile]);
 
+  // Queued behind the editor's own writes, so an env.local.json edit still in
+  // flight lands first and the captured values are merged into it, not over it.
+  const saveCaptured = useCallback((values: Record<string, string>) => {
+    const b = writable(backendRef.current);
+    const done = writeQueueRef.current.then(async () => {
+      if (backendRef.current !== b) return;
+      let current = "";
+      try {
+        current = new TextDecoder().decode(await b.readFile(LOCAL_ENV_PATH));
+      } catch {
+        // no env.local.json yet
+      }
+      const next = mergeEnvJson(current, values);
+      await b.writeFile(LOCAL_ENV_PATH, next);
+      const open = activeFileRef.current;
+      if (open && key(open.path) === key(LOCAL_ENV_PATH)) setRawTextContent(next);
+      syncStatus(b);
+      await refreshEnv();
+    });
+    writeQueueRef.current = done.catch(() => {});
+    return done;
+  }, [syncStatus, refreshEnv]);
+
   const readWorkspaceFile = useCallback(async (path: string[]) => {
     const b = backendRef.current;
     if (!b) throw new Error("No workspace is open");
@@ -463,6 +490,7 @@ export const WorkspaceProvider = ({ children }: { children: ReactNode }) => {
         renameEntry,
         deleteEntry,
         readWorkspaceFile,
+        saveCaptured,
         addUploadFile,
       }}
     >

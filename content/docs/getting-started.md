@@ -31,7 +31,7 @@ Works in Chrome and Edge, with no account.
 
 1. Click **Open a local folder** and pick `my-api`. The browser asks for read and write permission once; on the next visit one click re-grants it.
 2. The app creates `hittable/env.json`, `hittable/testcollection/test.hit` and `hittable/notes/sample.md` if they are missing, then reads the folder into the explorer.
-3. Open `testcollection/test.hit`. It opens in the **Runner**: the URL bar, the Params / Headers / Body tabs and the response panel. **Text** shows the raw JSON.
+3. Open `testcollection/test.hit`. It opens in the **Runner**: the URL bar, the Params / Headers / Body / Capture tabs and the response panel. **Text** shows the raw JSON.
 4. Press <kbd>Ctrl/Cmd+Enter</kbd> (or **Send**). The response appears below and is written into the file's `response` field, so the file on disk now carries the last result.
 
 Requests to `http://localhost:…` need the [browser extension](/docs/browser-extension). Everything else goes through the server-side proxy.

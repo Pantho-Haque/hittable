@@ -9,8 +9,8 @@ async function setup(request: "List users" | "Create user" = "List users") {
   return { user, ...mountRunner({ request }) };
 }
 
-const tab = (name: "Params" | "Body" | "Headers") => screen.getByRole("tab", { name });
-const editor = (t: "params" | "body" | "headers") => screen.getByLabelText(`${t} JSON`) as HTMLTextAreaElement;
+const tab = (name: "Params" | "Body" | "Headers" | "Capture") => screen.getByRole("tab", { name });
+const editor = (t: "params" | "body" | "headers" | "capture") => screen.getByLabelText(`${t} JSON`) as HTMLTextAreaElement;
 const send = () => screen.getByRole("button", { name: "Send" });
 
 // user-event treats { and [ as key descriptors; paste raw text instead.
@@ -192,6 +192,24 @@ describe("Params / Body / Headers editor", () => {
     });
   });
 
+  it("the Capture tab edits the capture rules, counts them, explains itself and blocks Send while invalid", async () => {
+    const { user, ctx } = await setup();
+    await user.click(tab("Capture"));
+    expect(screen.getByText(/never committed/)).toBeInTheDocument();
+    expect(editor("capture").placeholder).toContain("$.data.token");
+    await replace(user, editor("capture"), '{"TOKEN": "$.data.token", "SID": "cookie:sid"}');
+    expect(JSON.parse(ctx().formInput.capture ?? "")).toEqual({ TOKEN: "$.data.token", SID: "cookie:sid" });
+    expect(tab("Capture")).toHaveTextContent("2");
+    await replace(user, editor("capture"), '{"TOKEN": ');
+    expect(send()).toBeDisabled();
+    await replace(user, editor("capture"), "");
+    expect(send()).toBeEnabled();
+    // Table mode names the columns for capture.
+    await user.click(screen.getByRole("button", { name: "Table mode" }));
+    expect(screen.getByLabelText("Variable 1")).toBeInTheDocument();
+    expect(screen.getByLabelText("$.data.token, header:Name or cookie:name 1")).toBeInTheDocument();
+  });
+
   it("tabs follow the ARIA tabs pattern: one selected, arrow keys move", async () => {
     const { user } = await setup();
     expect(tab("Params")).toHaveAttribute("aria-selected", "true");
@@ -200,6 +218,8 @@ describe("Params / Body / Headers editor", () => {
     expect(tab("Body")).toHaveAttribute("aria-selected", "true");
     expect(tab("Body")).toHaveFocus();
     await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(tab("Capture")).toHaveAttribute("aria-selected", "true"); // wraps to the last tab
+    await user.keyboard("{ArrowLeft}");
     expect(tab("Headers")).toHaveAttribute("aria-selected", "true");
   });
 });

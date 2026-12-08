@@ -5,7 +5,7 @@ description: The code editor, the markdown preview, the fuzzy finder and live gr
 
 ## Code editor
 
-Every text surface in the app is the same editor: `.hit` files in Text view, the Params / Headers / Body tabs, markdown, the Git panel's edit mode and the commit-message composer. It gives you:
+Every text surface in the app is the same editor: `.hit` files in Text view, the Params / Headers / Body / Capture tabs, markdown, the Git panel's edit mode and the commit-message composer. It gives you:
 
 - **Syntax highlighting** by Chroma, picked from the file name, so any language Chroma knows renders coloured. `.hit` files are lexed as JSON. Highlighting is cached per line, so rendering stays proportional to the visible rows.
 - **A gutter** with line numbers, fold arrows, and the git blame annotation when you turn it on from the Git panel.
@@ -26,9 +26,11 @@ Suggestions appear after two word characters, or on <kbd>ctrl+space</kbd>. They 
 
 Install a language extension from the Extensions panel (<kbd>alt+x</kbd>) and the same editor gets real diagnostics (underlined, the message in the status row, counted in the footer), completions merged into the suggestion list, hover (<kbd>alt+h</kbd>), go to definition and references (<kbd>F12</kbd>, <kbd>shift+F12</kbd>), rename (<kbd>F2</kbd>), quick fixes (<kbd>alt+.</kbd>), formatting (<kbd>alt+shift+f</kbd>) and signature help while you type a call. Colour themes and snippets from extensions apply too. See [VS Code extensions](/docs/shellapp-extensions).
 
-### Params, Headers, Body
+### Params, Headers, Body, Capture
 
-The Runner tabs are editors too. Params and Headers are edited as raw JSON objects with a fixed status row that shows `⚠ invalid JSON` while you are mid-edit; the last valid value is kept and invalid JSON is never written to disk. <kbd>ctrl+l</kbd> pretty-prints the body.
+The Runner tabs are editors too. Params, Headers and Capture are edited as raw JSON objects with a fixed status row that shows `⚠ invalid JSON` while you are mid-edit; the last valid value is kept and invalid JSON is never written to disk. <kbd>ctrl+l</kbd> pretty-prints the body.
+
+Capture (<kbd>alt+4</kbd>) holds `{"TOKEN": "$.data.token"}`-style rules (`header:Name` and `cookie:name` work too). After a 2xx response the values go to `hittable/env.local.json` and the status line says `captured TOKEN`, or why a rule captured nothing. If `env.local.json` is open in the app, it updates in place. See [Capture](/docs/project-format#capture-log-in-once-use-the-token-everywhere).
 
 ## Markdown
 

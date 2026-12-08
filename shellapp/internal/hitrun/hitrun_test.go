@@ -171,3 +171,77 @@ func TestRunBadFiles(t *testing.T) {
 		t.Error("closed port: want error")
 	}
 }
+
+func TestRunCapture(t *testing.T) {
+	loginOK := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/login":
+			if !loginOK {
+				w.WriteHeader(http.StatusUnauthorized)
+				io.WriteString(w, `{"data":{"accessToken":"WRONG"}}`)
+				return
+			}
+			http.SetCookie(w, &http.Cookie{Name: "sid", Value: "cookie-value-1"})
+			w.Header().Set("X-Request-Id", "req-1234")
+			io.WriteString(w, `{"data":{"accessToken":"tok-abcdef"}}`)
+		case "/me":
+			if r.Header.Get("Authorization") != "Bearer tok-abcdef" {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			io.WriteString(w, `{"name":"Ada"}`)
+		}
+	}))
+	defer srv.Close()
+
+	root := t.TempDir()
+	write(t, root, "hittable/env.json", `{"BASE":"`+srv.URL+`"}`)
+	login := write(t, root, "hittable/auth/login.hit", `{"method":"POST","url":"<<BASE>>/login","capture":{"TOKEN":"$.data.accessToken","SID":"cookie:sid","RID":"header:X-Request-Id","NOPE":"$.missing"}}`)
+	me := write(t, root, "hittable/users/me.hit", `{"method":"GET","url":"<<BASE>>/me","headers":{"Authorization":"Bearer <<TOKEN>>"}}`)
+
+	if r := Run(context.Background(), me, Options{}); r.Passed() {
+		t.Fatal("/me passed before login")
+	}
+	r := Run(context.Background(), login, Options{})
+	if !reflect.DeepEqual(r.Captured, []string{"RID", "SID", "TOKEN"}) || len(r.CaptureWarnings) != 1 || !strings.HasPrefix(r.CaptureWarnings[0], "NOPE: ") {
+		t.Fatalf("captured %v warnings %v", r.Captured, r.CaptureWarnings)
+	}
+	// The response that carried the token prints it redacted.
+	if got := r.Redact(`{"accessToken":"tok-abcdef"}`); got != `{"accessToken":"«TOKEN»"}` {
+		t.Errorf("token not redacted after capture: %s", got)
+	}
+	local, _ := os.ReadFile(filepath.Join(root, "hittable", "env.local.json"))
+	if !strings.Contains(string(local), `"TOKEN": "tok-abcdef"`) || !strings.Contains(string(local), `"SID": "cookie-value-1"`) {
+		t.Errorf("env.local.json = %s", local)
+	}
+	if gi, _ := os.ReadFile(filepath.Join(root, "hittable", ".gitignore")); !strings.Contains(string(gi), "env.local.json") {
+		t.Errorf(".gitignore = %q", gi)
+	}
+	// The next request uses the captured token.
+	if r := Run(context.Background(), me, Options{}); !r.Passed() {
+		t.Fatalf("/me after login: %+v", r.Response)
+	}
+	// The .hit file itself is not touched by capture.
+	if b, _ := os.ReadFile(login); strings.Contains(string(b), "tok-abcdef") {
+		t.Error("token written into the .hit file")
+	}
+	// A failed login keeps the working token.
+	loginOK = false
+	if r := Run(context.Background(), login, Options{}); len(r.Captured) != 0 {
+		t.Errorf("captured from a 401: %v", r.Captured)
+	}
+	if r := Run(context.Background(), me, Options{}); !r.Passed() {
+		t.Error("token was replaced by a failed login")
+	}
+}
+
+func TestRunCaptureWithoutEnv(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, `{"t":"value"}`) }))
+	defer srv.Close()
+	p := write(t, t.TempDir(), "loose.hit", `{"method":"GET","url":"`+srv.URL+`","capture":{"T":"$.t"}}`)
+	r := Run(context.Background(), p, Options{})
+	if len(r.Captured) != 0 || len(r.CaptureWarnings) != 1 || !strings.Contains(r.CaptureWarnings[0], "no hittable/env.json") {
+		t.Errorf("captured %v warnings %v", r.Captured, r.CaptureWarnings)
+	}
+}

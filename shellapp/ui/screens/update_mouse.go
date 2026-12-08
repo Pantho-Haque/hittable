@@ -359,6 +359,8 @@ func (m *MainScreen) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return m, func() tea.Msg { return tabClickMsg{tab: requesteditor.TabHeaders} }
 	case "tab_Body":
 		return m, func() tea.Msg { return tabClickMsg{tab: requesteditor.TabBody} }
+	case "tab_Capture":
+		return m, func() tea.Msg { return tabClickMsg{tab: requesteditor.TabCapture} }
 	case "toggle_runner":
 		return m, func() tea.Msg { return toggleViewMsg{mode: ViewRunner} }
 	case "toggle_text":
@@ -472,6 +474,8 @@ func (m *MainScreen) handleBodyMouse(msg tea.MouseMsg) tea.Cmd {
 		return m.Params.Update(msg)
 	case requesteditor.TabHeaders:
 		return m.Headers.Update(msg)
+	case requesteditor.TabCapture:
+		return m.Capture.Update(msg)
 	}
 	return m.Body.Update(msg)
 }

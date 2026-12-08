@@ -43,7 +43,48 @@ Any folder under `hittable/` is a collection; collections nest. A request is a `
 | `headers` | object | flat string → string, never an array |
 | `params` | object | flat string → string; appended to the URL, URL-encoded, at send time |
 | `body` | string | raw text, which may itself be escaped JSON, or empty; `@path` sends a file (below) |
+| `capture` | object, optional | variable name → where its value comes from in the response (below); left out of the file when empty |
 | `response` | object or `null` | `null` until the request has been sent at least once from this file |
+
+Keys are written in this order. A key neither app knows is kept as written and saved after the known ones (sorted), so a file made by a newer version survives an edit in an older one.
+
+### Capture: log in once, use the token everywhere
+
+A request can save values from its response as variables. Every other request then uses them as `<<NAME>>`:
+
+```json
+{
+  "method": "POST",
+  "url": "<<BASE_URL>>/auth/login",
+  "headers": { "Content-Type": "application/json" },
+  "params": {},
+  "body": "{\"email\":\"<<EMAIL>>\",\"password\":\"<<PASSWORD>>\"}",
+  "capture": {
+    "TOKEN": "$.data.accessToken",
+    "SID": "cookie:sid",
+    "TRACE": "header:X-Request-Id"
+  },
+  "response": null
+}
+```
+
+```json
+"headers": { "Authorization": "Bearer <<TOKEN>>" }
+```
+
+| Source | Takes |
+| :--- | :--- |
+| `$.path` | a value from the JSON body: `.key`, `['key']`, `[0]`, `[-1]`, `[*]`, `[1:3]`, `..key` (no filter expressions) |
+| `header:Name` | a response header, any case |
+| `cookie:name` | a cookie the response set |
+
+- **Only a 2xx response captures.** A failed login never replaces a working token.
+- **Values go to `hittable/env.local.json`**, merged with what is there, keys sorted. That file is layered over `env.json` and never committed, so the token stays on your machine and lasts until it expires. A broken `env.local.json` is left alone and nothing is saved.
+- **A path must pick exactly one value.** No match, several matches, `null` or a body that is not JSON captures nothing for that name and says why; the other names still capture.
+- **Text as sent:** strings as they are, numbers and booleans as text (`42`, `true`), objects and arrays as compact JSON.
+- `HITTABLE_PRODUCTION` cannot be captured, so a response can never switch the production guard off.
+
+Both apps edit this in a **Capture** tab next to Params, Headers and Body, and `hittable run` applies it too: `hittable run hittable/auth/login.hit hittable/users/` logs in first. The terminal app and the web app run the same test cases (`tests/unit/fixtures/capture.cases.json`), so a rule captures the same value in both.
 
 ### File uploads
 

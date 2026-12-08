@@ -83,6 +83,7 @@ POST   hittable/users/create.hit  ✗ 422 Unprocessable Entity · 63 ms · 30 B
 
 - **Order:** arguments run in the order given; a folder runs every `.hit` under it sorted by path (hidden folders skipped). A file named twice runs once. Requests run one at a time.
 - **Variables:** each file uses the closest `hittable/env.json` above it with `env.local.json` on top, as the app does, then any `--var`.
+- **Capture:** a file's `capture` rules save values from a 2xx response into `env.local.json` before the next file runs, so `hittable run hittable/auth/login.hit hittable/users/` logs in and the users requests use `<<TOKEN>>`. The output says `captured TOKEN → env.local.json` (never the value) and `! capture NAME: reason` for a rule that captured nothing; `--var` still wins over a captured value. See [Capture](/docs/project-format#capture-log-in-once-use-the-token-everywhere).
 - **Secrets:** values from `env.local.json` (4 characters or longer) are printed as `«KEY»` in URLs, headers, bodies and errors, so a log or an AI agent reading the output never sees them.
 - **Pass / fail:** a request passes when it returns 2xx. A 4xx/5xx, a network error, an invalid file or a refused request fails.
 - **Production:** with `HITTABLE_PRODUCTION=true`, POST, PUT, PATCH and DELETE are refused (and fail) unless `--yes` is given. GET, HEAD and OPTIONS go out.
@@ -90,7 +91,7 @@ POST   hittable/users/create.hit  ✗ 422 Unprocessable Entity · 63 ms · 30 B
 
 | Flag | Meaning |
 | :--- | :--- |
-| `--json` | one JSON object per line: `{"type":"result","path","method","url","ok","status","statusText","durationMs","sizeBytes","headers","body",…}` per request (`error`, `unknownVars`, `bodyTruncated` when they apply), then `{"type":"summary","total","passed","failed","skipped","durationMs"}`. `body` is the parsed JSON when the response is JSON and fits `--max-body`, otherwise text |
+| `--json` | one JSON object per line: `{"type":"result","path","method","url","ok","status","statusText","durationMs","sizeBytes","headers","body",…}` per request (`error`, `unknownVars`, `captured`, `captureWarnings`, `bodyTruncated` when they apply), then `{"type":"summary","total","passed","failed","skipped","durationMs"}`. `body` is the parsed JSON when the response is JSON and fits `--max-body`, otherwise text |
 | `--var KEY=VALUE` | set a variable over `env.json` and `env.local.json`; repeatable |
 | `--max-body <bytes>` | print at most this much of each body (default 16000); `0` prints all |
 | `--headers` | also print response headers |

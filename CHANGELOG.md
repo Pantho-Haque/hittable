@@ -4,6 +4,12 @@ All notable changes to Hittable will be documented in this file.
 
 ## [Unreleased]
 
+### v3.7 — Capture, in the terminal app, the web app and `hittable run` (see content/docs/project-format.md)
+- **Log in once:** a new **Capture** tab (next to Params, Headers, Body) saves values from a 2xx response — `$.data.token`, `header:Name` or `cookie:name` — into `hittable/env.local.json`, so every request can use `<<TOKEN>>`. A failed response never replaces a working token.
+- **Same result everywhere:** the terminal app, the web app (local folder and GitHub repository) and `hittable run` apply the same rules, checked by one shared set of test cases. `hittable run hittable/auth/login.hit hittable/users/` logs in, then runs the rest.
+- **Secrets stay private:** captured values live only in `env.local.json` (never committed); notices and `hittable run` output name what was captured, never the value.
+- **Future-proof files:** both apps now keep `.hit` keys they do not know instead of dropping them on save.
+
 ### v3.6 — `hittable run` (see content/docs/shellapp-cli.md)
 - **Send requests from the command line:** `hittable run <file | folder | pattern>...` runs one `.hit`, every `.hit` in a folder (path order), or a pattern, one at a time, and prints each response and a summary.
 - **For scripts, CI and AI agents:** `--json` prints one JSON object per request plus a summary; exit status 0 when every request returns 2xx, 1 when any fails, 2 when nothing matched.

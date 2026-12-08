@@ -18,6 +18,8 @@ const (
 	TabParams Tab = iota
 	TabHeaders
 	TabBody
+	TabCapture
+	TabCount = 4
 )
 
 var Methods = []string{"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}

@@ -97,8 +97,13 @@ type Result struct {
 	URL         string // resolved, with secrets redacted
 	Response    *hitfile.Response
 	UnknownVars []string
-	Err         error
-	redact      func(string) string
+	// Captured names the variables this response wrote to env.local.json
+	// (the values are never reported); CaptureWarnings says why other
+	// capture rules produced nothing, "NAME: reason".
+	Captured        []string
+	CaptureWarnings []string
+	Err             error
+	redact          func(string) string
 }
 
 // Passed reports a 2xx response.
@@ -133,7 +138,8 @@ func Run(ctx context.Context, path string, opt Options) *Result {
 
 	dir := filepath.Dir(path)
 	env := map[string]string{}
-	if envPath := hitfile.FindEnv(dir); envPath != "" {
+	envPath := hitfile.FindEnv(dir)
+	if envPath != "" {
 		env = hitfile.LoadEnv(envPath)
 		res.redact = redactor(hitfile.LocalEnv(envPath))
 	}
@@ -160,6 +166,7 @@ func Run(ctx context.Context, path string, opt Options) *Result {
 		return res
 	}
 	res.Response = resp
+	res.capture(h, envPath)
 
 	if opt.Save {
 		h.Response = resp
@@ -168,6 +175,28 @@ func Run(ctx context.Context, path string, opt Options) *Result {
 		}
 	}
 	return res
+}
+
+// capture applies the file's capture rules and saves what they yield into
+// env.local.json, where the next file in the run (and every other tool)
+// reads it. The redactor is rebuilt so the new values are hidden too — the
+// response that carried a token is about to be printed.
+func (r *Result) capture(h *hitfile.HitFile, envPath string) {
+	cr := hitfile.ApplyCapture(h.Capture, r.Response)
+	r.CaptureWarnings = cr.Warnings
+	if len(cr.Values) == 0 {
+		return
+	}
+	if envPath == "" {
+		r.CaptureWarnings = append(r.CaptureWarnings, "no hittable/env.json above this file, so "+strings.Join(cr.Names(), ", ")+" could not be saved")
+		return
+	}
+	if err := hitfile.MergeLocalEnv(envPath, cr.Values); err != nil {
+		r.CaptureWarnings = append(r.CaptureWarnings, err.Error())
+		return
+	}
+	r.Captured = cr.Names()
+	r.redact = redactor(hitfile.LocalEnv(envPath))
 }
 
 // redactor replaces local values longest first, so a value that contains
