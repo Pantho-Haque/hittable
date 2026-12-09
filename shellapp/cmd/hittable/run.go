@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -95,7 +94,7 @@ func runFiles(ctx context.Context, out io.Writer, files []string, opt hitrun.Opt
 		res := hitrun.Run(ctx, f, opt)
 		res.Path = displayPath(f)
 		if flagRunJSON {
-			writeJSONLine(out, resultJSON(res))
+			writeJSONLine(out, res.JSON(flagRunMaxBody))
 		} else {
 			printResult(out, res)
 		}
@@ -163,82 +162,13 @@ func printResult(out io.Writer, r *hitrun.Result) {
 		}
 		fmt.Fprintln(out)
 	}
-	if body, more := renderBody(r); body != "" {
+	if body, more := r.Body(flagRunMaxBody); body != "" {
 		fmt.Fprintln(out, body)
 		if more > 0 {
 			fmt.Fprintf(out, "… %s more (--max-body 0 shows all)\n", humanBytes(int64(more)))
 		}
 	}
 	fmt.Fprintln(out)
-}
-
-// renderBody is the response body as text — indented JSON, or the text as
-// received — redacted and cut at --max-body. more is how many bytes were cut.
-func renderBody(r *hitrun.Result) (body string, more int) {
-	switch d := r.Response.Data.(type) {
-	case nil:
-	case string:
-		body = d
-	default:
-		var buf bytes.Buffer
-		enc := json.NewEncoder(&buf)
-		enc.SetEscapeHTML(false)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(d)
-		body = strings.TrimRight(buf.String(), "\n")
-	}
-	body = r.Redact(body)
-	if flagRunMaxBody > 0 && len(body) > flagRunMaxBody {
-		cut := flagRunMaxBody
-		for cut > 0 && !utf8Start(body[cut]) { // never split a character
-			cut--
-		}
-		return body[:cut], len(body) - cut
-	}
-	return body, 0
-}
-
-func utf8Start(b byte) bool { return b&0xC0 != 0x80 }
-
-// resultJSON is one --json line. body is the parsed JSON when it fits in
-// --max-body, otherwise the cut text with bodyTruncated set.
-func resultJSON(r *hitrun.Result) map[string]any {
-	m := map[string]any{"type": "result", "path": r.Path, "method": r.Method, "url": r.URL, "ok": r.Passed()}
-	if len(r.UnknownVars) > 0 {
-		m["unknownVars"] = r.UnknownVars
-	}
-	if r.Err != nil {
-		m["error"] = r.Redact(r.Err.Error())
-	}
-	if len(r.Captured) > 0 {
-		m["captured"] = r.Captured
-	}
-	if len(r.CaptureWarnings) > 0 {
-		m["captureWarnings"] = r.CaptureWarnings
-	}
-	if r.Response == nil {
-		return m
-	}
-	m["status"] = r.Response.Status
-	m["statusText"] = r.Response.StatusText
-	m["durationMs"] = r.Response.DurationMs
-	m["sizeBytes"] = r.Response.SizeBytes
-	headers := map[string]string{}
-	for k, v := range r.Response.Headers {
-		headers[k] = r.Redact(v)
-	}
-	m["headers"] = headers
-	body, more := renderBody(r)
-	_, isText := r.Response.Data.(string)
-	if more == 0 && !isText && r.Response.Data != nil && json.Valid([]byte(body)) {
-		m["body"] = json.RawMessage(body)
-	} else {
-		m["body"] = body
-	}
-	if more > 0 {
-		m["bodyTruncated"] = true
-	}
-	return m
 }
 
 func writeJSONLine(out io.Writer, v any) {

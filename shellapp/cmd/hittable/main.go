@@ -68,6 +68,9 @@ plain .hit files (shared with the Hittable web app), variables in hittable/env.j
                                            env.local.json for the requests after it
                                            (hittable run -h: --var, --headers, --save, --yes, --bail)
 
+  hittable mcp                 MCP server: Claude and other AI tools list, write and run
+                               your .hit requests (hittable mcp -h: tools and setup)
+
   hittable model enable        download a local model so the Git panel can draft
                                commit messages (asks before using disk / memory)
   hittable model status        what is installed, how much disk, is it running

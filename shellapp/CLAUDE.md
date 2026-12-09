@@ -45,6 +45,7 @@ below; plain `hittable [path]` opens the directory as-is and never writes anythi
 `hittable -e [postman|insomnia] [-o file]` exports `hittable/` as a collection.
 `hittable uninstall` removes the binary (refuses while another instance runs).
 `hittable run <file|folder|pattern>...` sends requests headless (v3.6, `internal/hitrun`).
+`hittable mcp [path]` is an MCP server over stdio for AI tools (v3.8, `internal/hitmcp`).
 
 The `init` template:
 
@@ -298,7 +299,12 @@ internal/
 │   ├── jsonpath.go              # port of the web app's utils/jsonPath.ts, for capture
 │   └── filebody.go              # @file references in a body (docs/file-uploads.md)
 ├── hitrun/
-│   └── hitrun.go                # headless send: Collect files, Run one (env lookup, redaction, prod guard)
+│   ├── hitrun.go                # headless send: Collect files, Run one (env lookup, redaction, prod guard, ConfineDir)
+│   └── json.go                  # Result.Body / Result.JSON: the `run --json` and MCP result shape
+├── hitmcp/
+│   ├── tools.go                 # the tool table → tool descriptions, handshake instructions, `mcp -h`
+│   ├── server.go                # go-sdk server, the six handlers, production gate (multi round-trip)
+│   └── workspace.go             # project root discovery, path confinement under hittable/
 ├── document/
 │   ├── model.go                  # DocumentModel + generation counter + ViewMode
 │   ├── store.go                  # in-memory Map[path]*DocumentModel + Delete
@@ -491,6 +497,49 @@ send binding.
 | Resize markdown split | drag the seam between editor and preview | Markdown split view |
 
 ## 10. Changelog
+
+### v3.8 — `hittable mcp`
+- `hittable mcp [path] [--allow-production]` (`cmd/hittable/mcp.go`) serves MCP over
+  stdio with the official Go SDK (`modelcontextprotocol/go-sdk` v1.9, protocol
+  2026-07-28 and older). Stdout carries only JSON-RPC; no TUI, update check, model or
+  extension host starts.
+- `internal/hitmcp`: six tools — `list_requests`, `get_request`, `get_environment`
+  (readOnly), `set_variables`, `save_request` (idempotent, not destructive),
+  `run_request` (destructive, openWorld) — with typed inputs, output schemas and tool
+  errors as `isError` results. `tools.go` is the one list behind the tool descriptions,
+  the handshake instructions and `hittable mcp -h`; a test checks all three against
+  `tools/list`.
+- Root: the path argument or the working directory, then up to the nearest folder
+  holding `hittable/` (none: the start folder; `set_variables` / `save_request` create
+  `hittable/`). Every tool path is cleaned, symlink-resolved (`hitrun.RealPath`, which
+  resolves the existing prefix of a path that does not exist yet) and must stay under
+  `<root>/hittable/`; files a folder run or listing walks into are checked again.
+- `hitrun`: the `--json` result shape moved in (`Result.Body`, `Result.JSON`), so
+  `hittable run --json` and MCP return the same objects. `Options.ConfineDir` refuses
+  `@file` uploads outside the project (MCP sets it; `hittable run` does not).
+  `Options.Confirm` lets a caller decide production sends; `Redactor(envPath)` is exported.
+- Production: under protocol 2026-07-28 a server may not send elicitation while serving
+  a call, so `run_request` returns an input-required result (SEP-2322) listing every
+  guarded request *before anything is sent*, and the retried call reads the answer from
+  `InputResponses` — a retry never sends a request twice. The SDK turns this into a
+  plain `elicitation/create` for older clients. No elicitation support → refused;
+  `--allow-production` (user-only) skips asking. `set_variables`, `vars` and capture
+  cannot touch `HITTABLE_PRODUCTION`. `set_variables` never writes `env.local.json`, and
+  notes when a key it set is shadowed there.
+- `get_request` redacts the marshalled file as text, so a token in the saved response
+  shows as `«KEY»`. `save_request` merges onto an existing file (keeps `response` and
+  unknown keys), validates method, JSON bodies (with `<<VAR>>` stood in by `0`),
+  `@file`/multipart syntax and capture rules, and refuses to overwrite a broken file.
+- Release: `mcpb/pack.sh` builds `hittable_<tag>_<os>_<arch>.mcpb` (manifest 0.3, a
+  required "Project folder" directory setting passed as the path); CI runs the binary
+  inside the linux/amd64 one. The `registry` job publishes `mcpb/server.json`
+  (`io.github.Pantho-Haque/hittable`, one `mcpb` package per asset with `fileSha256`)
+  through `mcp-publisher login github-oidc` — only when the repository variable
+  `MCP_REGISTRY_PUBLISH` is `true`.
+- Tests: per tool over in-memory transports against an `httptest` API (collection build
+  with capture, merge/validation, truncation, path / symlink / upload escapes, no secret
+  in any result, production refused / declined / approved once / allowed), and the real
+  binary over stdio (`TestMCPStdio`: every stdout line is JSON-RPC).
 
 ### v3.7 — Capture
 - `.hit` files gain an optional `capture` object (§3): after a 2xx response each rule's

@@ -87,6 +87,7 @@ func (m *MainScreen) renderEmptyMain() string {
 		cmd("hittable -e postman", "export hittable/ as a Postman collection"),
 		cmd("hittable -e insomnia", "export hittable/ as an Insomnia collection"),
 		cmd("hittable run <path>", "send .hit files without the UI (--json)"),
+		cmd("hittable mcp", "let Claude and other AI tools use your requests"),
 		modelRow,
 		cmd("hittable uninstall", "remove hittable from this machine"),
 		cmd("hittable -h", "all options"),

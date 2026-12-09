@@ -1,0 +1,9 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Pantho-Haque/hittable",
+  "title": "Hittable",
+  "description": "Read, write and run a project's .hit HTTP API requests; secrets stay out of the model.",
+  "repository": { "url": "https://github.com/Pantho-Haque/hittable", "source": "github" },
+  "version": "0.0.0",
+  "packages": []
+}

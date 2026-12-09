@@ -22,6 +22,7 @@ func run(t *testing.T, args ...string) (string, error) {
 	flagModelYes, flagModelDryRun = false, false
 	flagRunJSON, flagRunVars, flagRunMaxBody = false, nil, 16000
 	flagRunHeaders, flagRunSave, flagRunYes, flagRunBail = false, false, false, false
+	flagMCPAllowProduction = false
 	// cobra keeps --help / --version set on the command between Executes.
 	var reset func(c *cobra.Command)
 	reset = func(c *cobra.Command) {

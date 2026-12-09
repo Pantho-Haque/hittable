@@ -106,6 +106,7 @@ hittable -e postman -o x.json  # choose the output file
 hittable --icons emoji .       # emoji file icons instead of Nerd Font glyphs
 hittable run api/login.hit     # send one request without the UI, print the response
 hittable run hittable/users/   # send every .hit under users/, then a summary (--json for scripts/agents)
+hittable mcp                   # MCP server: Claude and other AI tools list, write and run your requests
 hittable uninstall             # remove hittable from this machine
 hittable -h                    # all options
 ```
@@ -132,6 +133,14 @@ order) or quoted patterns, in the order given, one at a time. Each file uses the
 `env.local.json` print as `«KEY»`. `--json` prints one JSON object per request and a summary
 line; `--headers`, `--max-body`, `--save`, `--yes` (production) and `--bail` are in
 `hittable run -h`. Exit status 0 = all 2xx, 1 = something failed, 2 = nothing to run.
+
+`mcp` is an MCP server over stdio for Claude Code (`claude mcp add hittable -- hittable mcp`),
+Claude Desktop (the `.mcpb` on the release page), VS Code, Cursor and others. Six tools:
+`list_requests`, `get_request`, `get_environment`, `set_variables`, `save_request`,
+`run_request`. Paths stay inside `hittable/`, `env.local.json` values show as `«KEY»`,
+uploads stay inside the project, and state-changing requests to a `HITTABLE_PRODUCTION`
+environment ask you first (or need `--allow-production`). `hittable mcp -h` lists the
+tools and the setup for each client.
 
 `uninstall` refuses while another hittable is running. Otherwise it removes `~/.hittable`
 (including anything `model enable` downloaded and every installed extension) and then deletes the binary from

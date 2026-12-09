@@ -87,6 +87,13 @@ type Options struct {
 	Vars            map[string]string // --var overrides, on top of env.json + env.local.json
 	AllowProduction bool              // send state-changing methods to a production env
 	Save            bool              // write the response into the .hit file, like the app's send
+	// Confirm, when set, decides a state-changing request to a production env
+	// that AllowProduction does not already allow: nil sends it, an error is
+	// the reason it is refused.
+	Confirm func(ctx context.Context, method, url string) error
+	// ConfineDir, when set, refuses @file uploads that resolve (symlinks
+	// followed) outside it, so a .hit file cannot send ~/.ssh/id_rsa.
+	ConfineDir string
 }
 
 // Result is one file's outcome. Err is set when nothing came back (bad file,
@@ -141,7 +148,7 @@ func Run(ctx context.Context, path string, opt Options) *Result {
 	envPath := hitfile.FindEnv(dir)
 	if envPath != "" {
 		env = hitfile.LoadEnv(envPath)
-		res.redact = redactor(hitfile.LocalEnv(envPath))
+		res.redact = Redactor(envPath)
 	}
 	for k, v := range opt.Vars {
 		env[k] = v
@@ -154,8 +161,21 @@ func Run(ctx context.Context, path string, opt Options) *Result {
 	res.UnknownVars = hitfile.UnknownVars(h, env)
 
 	if hitfile.NeedsConfirmation(res.Method, env) && !opt.AllowProduction {
-		res.Err = fmt.Errorf("production environment (%s=true): refusing to send %s without --yes", hitfile.ProductionVar, res.Method)
-		return res
+		if opt.Confirm == nil {
+			res.Err = fmt.Errorf("production environment (%s=true): refusing to send %s without --yes", hitfile.ProductionVar, res.Method)
+			return res
+		}
+		if err := opt.Confirm(ctx, res.Method, res.URL); err != nil {
+			res.Err = err
+			return res
+		}
+	}
+
+	if opt.ConfineDir != "" {
+		if err := confineUploads(h, env, dir, opt.ConfineDir); err != nil {
+			res.Err = err
+			return res
+		}
 	}
 
 	send := *h
@@ -196,7 +216,16 @@ func (r *Result) capture(h *hitfile.HitFile, envPath string) {
 		return
 	}
 	r.Captured = cr.Names()
-	r.redact = redactor(hitfile.LocalEnv(envPath))
+	r.redact = Redactor(envPath)
+}
+
+// Redactor hides the values of the env.local.json beside envPath, as «KEY».
+// It returns the text unchanged when there is nothing to hide.
+func Redactor(envPath string) func(string) string {
+	if r := redactor(hitfile.LocalEnv(envPath)); r != nil {
+		return r
+	}
+	return func(s string) string { return s }
 }
 
 // redactor replaces local values longest first, so a value that contains
@@ -220,4 +249,44 @@ func redactor(local map[string]string) func(string) string {
 	}
 	r := strings.NewReplacer(args...)
 	return r.Replace
+}
+
+// confineUploads refuses a body whose @file references resolve outside dir.
+func confineUploads(h *hitfile.HitFile, env map[string]string, baseDir, dir string) error {
+	r := hitfile.Resolve(h, env)
+	refs, err := hitfile.ParseFileRefs(r.Body, hitfile.ContentType(r.Headers))
+	if err != nil {
+		return err
+	}
+	for _, f := range refs.Files() {
+		if !Within(dir, hitfile.ResolvePath(baseDir, f.Path)) {
+			return fmt.Errorf("upload %s is outside %s; refused", f.Path, dir)
+		}
+	}
+	return nil
+}
+
+// Within reports whether p, with symlinks resolved as far as it exists, is
+// dir or inside it.
+func Within(dir, p string) bool {
+	rel, err := filepath.Rel(RealPath(dir), RealPath(p))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+// RealPath is p made absolute with every symlink in its existing part
+// resolved; the part that does not exist yet is joined on as written.
+func RealPath(p string) string {
+	p, _ = filepath.Abs(p)
+	rest := ""
+	for {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return filepath.Join(real, rest)
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return filepath.Join(p, rest)
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = parent
+	}
 }

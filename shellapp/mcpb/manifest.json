@@ -1,0 +1,28 @@
+{
+  "manifest_version": "0.3",
+  "name": "hittable",
+  "display_name": "Hittable",
+  "version": "0.0.0",
+  "description": "Read, write and run your project's .hit API requests from Claude.",
+  "long_description": "Hittable keeps HTTP API requests as .hit files in your project's hittable/ folder. This extension lets Claude list, read, create and run them, set environment variables, and chain logins with capture rules. Secret values from env.local.json never reach Claude, and requests to an environment marked HITTABLE_PRODUCTION ask you first.",
+  "author": { "name": "Pantho Haque", "url": "https://github.com/Pantho-Haque" },
+  "repository": { "type": "git", "url": "https://github.com/Pantho-Haque/hittable" },
+  "homepage": "https://github.com/Pantho-Haque/hittable",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/hittable",
+    "mcp_config": {
+      "command": "${__dirname}/server/hittable",
+      "args": ["mcp", "${user_config.project_dir}"]
+    }
+  },
+  "user_config": {
+    "project_dir": {
+      "type": "directory",
+      "title": "Project folder",
+      "description": "The project whose hittable/ folder Claude works in (created when missing).",
+      "required": true
+    }
+  },
+  "compatibility": { "platforms": ["darwin"] }
+}
