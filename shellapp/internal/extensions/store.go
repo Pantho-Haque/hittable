@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hittable/shellapp/internal/download"
 	"github.com/hittable/shellapp/internal/hithome"
-	"github.com/hittable/shellapp/internal/llmhost"
 )
 
 // Installed is one entry of ~/.hittable/extensions/extensions.json.
@@ -254,7 +254,7 @@ func lock() (func(), error) {
 		if fi, serr := os.Stat(p); serr == nil {
 			b, _ := os.ReadFile(p)
 			pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
-			if (pid > 0 && pid != os.Getpid() && !llmhost.ProcessAlive(pid)) || time.Since(fi.ModTime()) > 10*time.Minute {
+			if (pid > 0 && pid != os.Getpid() && !download.ProcessAlive(pid)) || time.Since(fi.ModTime()) > 10*time.Minute {
 				_ = os.Remove(p)
 				continue
 			}

@@ -7,16 +7,12 @@
 package gitpanel
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
-	"time"
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
@@ -197,13 +193,11 @@ type Panel struct {
 
 	// Composing edits the commit message in the detail pane, mirroring the
 	// Editing submode above. The editor opens pre-filled with the heuristic
-	// draft; a model streams over it when one is installed. draft survives
-	// esc so pressing c again restores what was typed.
-	Composing   bool
-	MsgEditor   *texteditor.TextEditor
-	draft       string
-	draftEdited bool
-	committing  string // the message of the commit in flight
+	// draft. draft survives esc so pressing c again restores what was typed.
+	Composing  bool
+	MsgEditor  *texteditor.TextEditor
+	draft      string
+	committing string // the message of the commit in flight
 	// out is the last command's full output; ShowOutput puts it in the
 	// detail pane (opened by itself when a command fails, ! toggles it).
 	out          *cmdOutput
@@ -211,18 +205,6 @@ type Panel struct {
 	composeType  string
 	composeRules commitmsg.Rules
 	digest       *commitmsg.Digest
-
-	// Generation state. genSeq supersedes stale chunks the way the find
-	// palette does; genBuf accumulates tokens off the UI goroutine and
-	// genWake coalesces the redraws, as the terminal does for shell output.
-	Generating bool
-	genSeq     int
-	genCancel  context.CancelFunc
-	genMu      sync.Mutex
-	genBuf     strings.Builder
-	genWake    atomic.Bool
-	genStart   time.Time
-	userEdited bool
 
 	prompt      promptKind
 	promptText  string
@@ -241,33 +223,6 @@ type Panel struct {
 	LoadFile      func(abs string) (string, error)              // working-copy content for edit mode
 	SaveFile      func(abs, content string)                     // persist edits (through the document store)
 	Send          func(tea.Msg)                                 // deliver an async message to the program
-	Drafter       Drafter                                       // nil when no model is installed
-}
-
-// Drafter rewrites the heuristic draft into prose. It is an interface rather
-// than a concrete client so the panel's tests can script it without HTTP, and
-// so nothing here depends on the inference packages.
-type Drafter interface {
-	DraftStream(ctx context.Context, d *commitmsg.Digest, opts commitmsg.Options, onChunk func(string)) (commitmsg.Message, error)
-}
-
-// GenChunkMsg says the generation buffer moved. It carries no text: the buffer
-// is read under the mutex when the message is handled, so a burst of tokens
-// costs one redraw rather than one per token.
-type GenChunkMsg struct{ Seq int }
-
-// GenDoneMsg ends a generation, successfully or not.
-//
-// Source says where the final text actually came from. It is not cosmetic:
-// unusable model output is replaced by the heuristic draft without an error,
-// so Err alone cannot tell "the model wrote this" from "the model was
-// discarded and you are looking at the mechanical draft". Saying which is the
-// difference between a user trusting the label and ignoring it.
-type GenDoneMsg struct {
-	Seq    int
-	Text   string
-	Source commitmsg.Source
-	Err    error
 }
 
 func New(repo *gitx.Repo) *Panel {
@@ -1375,7 +1330,7 @@ func (p *Panel) Done(msg DoneMsg) {
 	if msg.Label == "commit" {
 		if msg.Err != nil && p.committing != "" {
 			// Keep what was written: the next c reopens it as it was.
-			p.draft, p.draftEdited = p.committing, true
+			p.draft = p.committing
 		}
 		p.committing = ""
 	}
@@ -1907,14 +1862,14 @@ func (p *Panel) View(z *zone.Manager) string {
 	}
 	right := branch + "  " +
 		z.Mark("git_sync", theme.Hoverable(p.Hover == "git_sync", theme.SendButtonStyle).Render(p.SyncLabel())) + "  " + mode
-	// The loader (sync, commit, message generation) and the last result sit
+	// The loader (sync, commit) and the last result sit
 	// in the header's spare room, right-aligned against the controls, so
 	// they never cover the diff. When the header is too narrow they fall
 	// back to the hint row.
 	var status string
 	switch {
 	case p.Busy != "":
-		status = theme.WordmarkStyle.Render(p.Spinner + " " + p.Busy + p.genElapsed())
+		status = theme.WordmarkStyle.Render(p.Spinner + " " + p.Busy)
 	case p.Message != "":
 		status = theme.MutedStyle.Render(p.Message)
 	}
@@ -1946,7 +1901,7 @@ func (p *Panel) View(z *zone.Manager) string {
 	case p.Resolving:
 		foot = theme.MutedStyle.Render(fmt.Sprintf(" resolving %s · c/i/b accept current/incoming/both · n/p next/prev · a mark resolved · o open · esc back", p.ResolveRel))
 	case p.Busy != "" && !statusInHead:
-		foot = theme.WordmarkStyle.Render(" " + p.Spinner + " " + p.Busy + p.genElapsed())
+		foot = theme.WordmarkStyle.Render(" " + p.Spinner + " " + p.Busy)
 	case p.Message != "" && !statusInHead:
 		foot = theme.MutedStyle.Render(" " + p.Message)
 	default:

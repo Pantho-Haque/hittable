@@ -8,28 +8,6 @@ import (
 	"unicode"
 )
 
-// Source records where a message came from, so the footer can label the draft
-// honestly: a user told the model was skipped will trust the one time it was
-// not.
-type Source int
-
-const (
-	SourceHeuristic Source = iota
-	SourceModel
-	SourceRepaired
-)
-
-func (s Source) String() string {
-	switch s {
-	case SourceModel:
-		return "model"
-	case SourceRepaired:
-		return "model (repaired)"
-	default:
-		return "heuristic"
-	}
-}
-
 // Options steers Generate.
 type Options struct {
 	Type  string // forced type from the UI picker; "" means infer
@@ -40,7 +18,6 @@ type Options struct {
 // repository that does not follow the convention.
 type Message struct {
 	Type, Scope, Subject, Body string
-	Source                     Source
 }
 
 // Header is the first line of the message.
@@ -63,12 +40,11 @@ func (m Message) String() string {
 	return m.Header() + "\n\n" + m.Body
 }
 
-// Generate writes a message from the digest alone: no model, no network. It is
-// the default path rather than a fallback, and it always produces something
-// Validate accepts.
+// Generate writes a message from the digest alone, with no network. It always
+// produces something Validate accepts.
 func Generate(d *Digest, opts Options) Message {
 	rules := opts.Rules.resolved()
-	m := Message{Source: SourceHeuristic}
+	var m Message
 	if d == nil || len(d.Files) == 0 {
 		m.Subject = "update files"
 		if d != nil && typed(d, opts, rules) {

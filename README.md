@@ -52,7 +52,7 @@ curl -fsSL https://raw.githubusercontent.com/Pantho-Haque/hittable/main/install.
 cd your-repo && hittable
 ```
 
-It reads and writes the same `.hit` files and `env.json` as the web app. Beyond requests it has syntax highlighting, folding, completion, markdown preview, fuzzy find and grep, an integrated shell, and a Git panel (status, commits, branches, stashes, blame, inline or side-by-side diffs). It also imports and exports Postman and Insomnia collections (`hittable -i`, `hittable -e`). Commit messages can be drafted by a small model that runs only on your machine, and only after you opt in with `hittable model enable`.
+It reads and writes the same `.hit` files and `env.json` as the web app. Beyond requests it has syntax highlighting, folding, completion, markdown preview, fuzzy find and grep, an integrated shell, and a Git panel (status, commits, branches, stashes, blame, inline or side-by-side diffs). It also imports and exports Postman and Insomnia collections (`hittable -i`, `hittable -e`). Pressing `c` in the Git panel opens a drafted commit message to edit and commit.
 
 ![The Git panel showing four changed files and the diff of a new .hit file](public/docs/s2.png)
 

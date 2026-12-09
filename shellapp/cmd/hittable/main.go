@@ -60,6 +60,7 @@ plain .hit files (shared with the Hittable web app), variables in hittable/env.j
   hittable -e insomnia         export hittable/ as an Insomnia collection (<folder>.insomnia.json)
   hittable -e postman -o x.json  choose the output file
 
+<<<<<<< Updated upstream
   hittable run hittable/users/create.hit   send one request, print the response
   hittable run hittable/users/             send every .hit under users/, then a summary
   hittable run hittable/ --json            one JSON line per request (scripts, CI, AI agents)
@@ -77,22 +78,23 @@ plain .hit files (shared with the Hittable web app), variables in hittable/env.j
   hittable model disable       stop the server, free the memory, keep the files
   hittable model delete        remove it from this machine, reclaim the disk
 
+=======
+>>>>>>> Stashed changes
   hittable ext search yaml     find VS Code extensions on Open VSX
   hittable ext install redhat.vscode-yaml   install one (also: a .vsix file)
   hittable ext list | uninstall | enable | disable | trust | node
                                (or alt+p › Extensions inside the app)
 
   hittable update              update to the latest release (verified download)
-  hittable uninstall           remove hittable, its data, extensions and the model from this machine
+  hittable uninstall           remove hittable, its data and extensions from this machine
 
 Inside the app: alt+x Extensions · alt+p command palette · ? or F1 every key.
 
 Environment:
-  HITTABLE_HOME          where state lives (default ~/.hittable)
-  HITTABLE_NODE          the Node.js extensions run with (default: the one on PATH)
-  HITTABLE_IMAGES        kitty | blocks: how extension icons are drawn
-  HITTABLE_EXT_REGISTRY  an Open VSX mirror instead of open-vsx.org
-  HITTABLE_AI=0          turn commit-message drafting with a model off`,
+  HITTABLE_HOME              where state lives (default ~/.hittable)
+  HITTABLE_NODE              the Node.js extensions run with (default: the one on PATH)
+  HITTABLE_IMAGES            kitty | blocks: how extension icons are drawn
+  HITTABLE_EXT_REGISTRY      an Open VSX mirror instead of open-vsx.org`,
 	Args: func(cmd *cobra.Command, args []string) error {
 		return cobra.MaximumNArgs(1)(cmd, exportFormatArg(args))
 	},
@@ -156,14 +158,15 @@ var initCmd = &cobra.Command{
 
 var uninstallCmd = &cobra.Command{
 	Use:   "uninstall",
-	Short: "Remove hittable, its data and any downloaded model from this machine",
+	Short: "Remove hittable, its data and its extensions from this machine",
 	Args:  cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		if pids := runningInstances(); len(pids) > 0 {
 			return fmt.Errorf("hittable is currently running (pid %s) — close it first, then run `hittable uninstall` again", strings.Join(pids, ", "))
 		}
-		// Data first, binaries last. The other order can strand a 2GB model
-		// cache with no tool left on the machine to clean it up.
+		// Data first, binaries last. The other order can strand the app's data
+		// (extensions, Node.js downloads) with no tool left on the machine to
+		// clean it up.
 		freed, dataDirs := removeAppData()
 
 		var removed []string
@@ -311,7 +314,7 @@ func init() {
 	rootCmd.Flags().StringVarP(&flagOut, "out", "o", "", "output file for --export (default: <folder>.postman_collection.json)")
 	rootCmd.Flags().StringVar(&flagIcons, "icons", "nerd", `file icon pack: "nerd" (Nerd Font glyphs) or "emoji"`)
 	rootCmd.Version = version
-	rootCmd.AddCommand(initCmd, updateCmd, uninstallCmd, modelCmd, versionCmd)
+	rootCmd.AddCommand(initCmd, updateCmd, uninstallCmd, versionCmd)
 }
 
 func main() {

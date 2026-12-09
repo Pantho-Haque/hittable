@@ -1,0 +1,22 @@
+{
+  "model": "heuristic",
+  "when": "2026-11-04T04:11:16.500442+06:00",
+  "host": "darwin/arm64",
+  "sets": [
+    "evalsets/commit/chronicle.jsonl",
+    "evalsets/commit/local.jsonl"
+  ],
+  "commit": {
+    "n": 322,
+    "modelRate": 0,
+    "repairedRate": 0,
+    "fallbackRate": 1,
+    "validRate": 1,
+    "scopeMatch": 0.2,
+    "subjectF1": 0.0581591650642328,
+    "bodyRate": 0,
+    "typeMatch": 0.39603960396039606,
+    "p50ms": 0,
+    "p95ms": 0
+  }
+}

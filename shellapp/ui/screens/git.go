@@ -180,7 +180,6 @@ func (m *MainScreen) toggleGit() {
 	m.setExplorerFocused(false)
 	m.Git.SetActiveFile(m.ActiveFile)
 	m.Git.Refresh()
-	m.warmAI()
 }
 
 func (m *MainScreen) handleGitKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -285,11 +284,6 @@ func gitTick() tea.Cmd {
 // pollGit runs `git status` off the UI goroutine; the result arrives as a
 // gitStatusMsg and is applied only when something changed.
 func (m *MainScreen) pollGit() tea.Cmd {
-	// A model enabled from the integrated terminal has to take effect here
-	// without a restart, so this rides the tick that already runs git status.
-	if msg := m.refreshAI(); msg != "" {
-		m.StatusBar = msg
-	}
 	if m.Repo == nil || m.gitPolling || m.SingleFile {
 		return gitTick() // the tick still drives reloadExternalEdits
 	}

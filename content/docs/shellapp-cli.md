@@ -14,6 +14,7 @@ hittable -e insomnia           # export hittable/ as <folder>.insomnia.json
 hittable -e postman -o x.json  # choose the output file
 hittable --icons emoji .       # emoji file icons instead of Nerd Font glyphs
 
+<<<<<<< Updated upstream
 hittable run api/login.hit     # send one request, print the response
 hittable run hittable/users/   # send every .hit under users/, then a summary
 hittable run hittable/ --json  # one JSON line per request, for scripts, CI and AI agents
@@ -23,6 +24,8 @@ hittable model status          # what is installed, how much disk, is it running
 hittable model disable         # stop the server, free the memory, keep the files
 hittable model delete          # remove the model and runtime, reclaim the disk
 
+=======
+>>>>>>> Stashed changes
 hittable ext search yaml       # search VS Code extensions on Open VSX
 hittable ext install <id>      # install one (also id@1.2.3, id@latest, or a .vsix file)
 hittable ext list              # installed extensions
@@ -32,7 +35,7 @@ hittable ext node [status|install|remove]   # the Node.js extensions with code r
 
 hittable update                # update to the latest release (verified download)
 hittable version               # hittable <version> <os>/<arch>
-hittable uninstall             # remove hittable, its data, extensions and the model
+hittable uninstall             # remove hittable, its data and extensions
 hittable -h                    # all options
 ```
 
@@ -54,6 +57,7 @@ Export without a `hittable/` folder fails with a pointer to `hittable init` or a
 
 Creates `hittable/testcollection/test.hit` (a real, runnable request), `hittable/notes/sample.md` and `hittable/env.json`. If `hittable/` already exists it says so and exits 0 without touching anything. See [Project format](/docs/project-format) for the files it writes.
 
+<<<<<<< Updated upstream
 ## `hittable run <file | folder | pattern>...`
 
 Sends requests without opening the app and prints each response, then a summary. Use it in scripts, CI, git hooks, or let an AI agent (Claude Code, Cursor, Codex) run it and read the output.
@@ -112,6 +116,8 @@ Exit status: `0` every request passed, `1` any failed or was skipped, `2` no `.h
 
 Nothing is downloaded until you run `model enable`, and a non-interactive stdin answers "no", so a script piping into it never starts a 2 GB download by accident. Details on what gets installed and how it runs are on the [Commit messages with a local model](/docs/shellapp-ai) page.
 
+=======
+>>>>>>> Stashed changes
 ## `hittable ext …`
 
 VS Code extensions from [Open VSX](https://open-vsx.org); the same actions are in the app's Extensions panel (<kbd>alt+x</kbd>). See [VS Code extensions](/docs/shellapp-extensions).
@@ -146,9 +152,6 @@ Refuses while another `hittable` process is running. Removes, in this order: `~/
 
 | Variable | Effect |
 | :--- | :--- |
-| `HITTABLE_AI=0` | turn commit-message drafting with a model off. `1`/`true`/`on`/`yes` and `0`/`false`/`off`/`no` are accepted |
-| `HITTABLE_AI_ENDPOINT` | base URL of an OpenAI-compatible server you already run; hittable will never spawn or download one |
-| `HITTABLE_AI_MODEL` | model identifier to request from that endpoint |
 | `HITTABLE_HOME` | relocate `~/.hittable` |
 | `HITTABLE_NODE=<path>` | the Node.js (20 or newer) extensions run with, instead of the one found on the machine |
 | `HITTABLE_IMAGES=kitty\|blocks` | extension icons as real images (kitty graphics protocol) or half blocks; detected by default |
@@ -157,27 +160,10 @@ Refuses while another `hittable` process is running. Removes, in this order: `~/
 | `HITTABLE_PTYLOG=<path>` | record the raw byte stream a program in the integrated terminal writes, before the emulator sees it |
 | `HITTABLE_VERSION`, `HITTABLE_INSTALL_DIR` | installer only: release tag and target directory for `install.sh` |
 
-## Configuration file
-
-`~/.hittable/config.json` is created by `hittable model enable|disable`. An optional `<root>/hittable/config.json` overrides it per project and can be committed. Precedence, highest first: environment → project file → home file → defaults, merged field by field.
-
-```json
-{
-  "ai": {
-    "enabled": true,
-    "endpoint": "",
-    "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-    "timeoutMs": 60000,
-    "completionTimeoutMs": 800,
-    "maxPromptBytes": 12000,
-    "idleMinutes": 10,
-    "temperature": 0.2
-  }
-}
-```
-
-A missing, unreadable or malformed file is never fatal: you get the defaults and a warning in the status line. `ai.enabled` means "use a model if one is installed", not a claim that one is. An empty `endpoint` means hittable supervises its own `llama-server`; a non-empty one means "use this server, never spawn, never download".
-
 ## Exit codes and output
 
+<<<<<<< Updated upstream
 The TUI runs in the alternate screen with full mouse tracking. CLI subcommands (`init`, `run`, `-e`, `model`, `update`, `uninstall`) print plain text and exit non-zero on failure, so they are safe in scripts. `run` has its own exit codes, listed above.
+=======
+The TUI runs in the alternate screen with full mouse tracking. CLI subcommands (`init`, `-e`, `update`, `uninstall`) print plain text and exit non-zero on failure, so they are safe in scripts.
+>>>>>>> Stashed changes

@@ -32,7 +32,7 @@ func mkdirWithFile(t *testing.T, dir string, size int) {
 }
 
 // Uninstall must clear every layout any version could have written, not just
-// the current one, or a rename between releases strands the model cache.
+// the current one, or a rename between releases strands its data.
 func TestAppDataDirsCoversEveryLayout(t *testing.T) {
 	home := sandboxHome(t)
 	want := []string{
@@ -99,7 +99,7 @@ func TestRemoveAppDataDeletesAndReportsSize(t *testing.T) {
 	home := sandboxHome(t)
 	a := filepath.Join(home, ".hittable")
 	b := filepath.Join(home, ".cache", "hittable")
-	mkdirWithFile(t, filepath.Join(a, "models"), 2048)
+	mkdirWithFile(t, filepath.Join(a, "extensions"), 2048)
 	mkdirWithFile(t, b, 1024)
 
 	// A project folder outside the app's own dirs must survive.
@@ -140,7 +140,7 @@ func TestHumanBytes(t *testing.T) {
 		{999, "999 B"},
 		{1000, "1 KB"},
 		{1_500_000, "2 MB"},
-		{2_104_932_800, "2.10 GB"}, // the real model size
+		{2_104_932_800, "2.10 GB"},
 		{-1, "—"},
 	}
 	for _, tt := range tests {

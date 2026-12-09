@@ -94,9 +94,6 @@ func TestGenerateSubject(t *testing.T) {
 			if got.Subject != tt.want {
 				t.Errorf("subject = %q, want %q", got.Subject, tt.want)
 			}
-			if got.Source != SourceHeuristic {
-				t.Errorf("Source = %v, want SourceHeuristic", got.Source)
-			}
 			if err := Validate(got.String(), DefaultRules()); err != nil {
 				t.Errorf("generated message does not validate: %v\n%s", err, got)
 			}
@@ -115,7 +112,7 @@ func TestGenerateNeverNamesAChangeAfterATestFunction(t *testing.T) {
 		},
 		Change{
 			Path: "ui/components/gitpanel/compose_test.go", Status: 'A', Added: 203,
-			Symbols: []string{"TestComposeNothingStaged", "TestComposeStreamsModelOutput"},
+			Symbols: []string{"TestComposeNothingStaged", "TestComposeOpensTheEditor"},
 		},
 	)
 	m := Generate(d, Options{})

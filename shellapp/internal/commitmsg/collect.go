@@ -1,8 +1,7 @@
 // Package commitmsg turns the staged changes of a repository into a commit
-// message. Collect reads git through a one-method interface, Pack renders the
-// result as prompt input, Generate writes a conventional-commit message from
-// it mechanically, and Validate/Repair check a message against commitlint's
-// rules.
+// message. Collect reads git through a one-method interface, Generate writes a
+// conventional-commit message from it mechanically, and Validate/Repair check
+// a message against commitlint's rules.
 //
 // Non-goals: this package never runs git itself (the caller supplies the
 // Runner), never touches the network, and never reads a working-tree file —
@@ -31,8 +30,6 @@ const (
 	maxHunkLines    = 40
 	diffContext     = 3
 	historySample   = 200 // subjects sampled to learn the repo's convention
-	docMaxLines     = 3   // lines of a package doc comment kept
-	docMaxBytes     = 200
 )
 
 // Change is one staged path.
@@ -43,12 +40,9 @@ type Change struct {
 	Binary         bool
 	Hunks          []string // bounded; empty when demoted to counts-only
 	Symbols        []string // new exported symbols, in declaration order
-	Doc            string   // the package doc comment, when this change adds one
 }
 
-// Digest is the shared intermediate: the heuristic and a model consume
-// byte-identical input, so the fallback is the same code path rather than a
-// parallel one.
+// Digest is what Collect learned about the staged changes and the history.
 type Digest struct {
 	Branch     string
 	Prefix     string // repo-relative path of the working root, e.g. "shellapp/"
@@ -194,7 +188,6 @@ func collectHunks(r Runner, d *Digest) {
 		// the subject could be named after.
 		added := strings.Split(body, "\n")
 		d.Files[i].Symbols = scanSymbols(added, d.Files[i].Path)
-		d.Files[i].Doc = scanDoc(added)
 		hunks, dropped := boundHunks(body)
 		d.Files[i].Hunks = hunks
 		if dropped {
@@ -242,44 +235,6 @@ func splitSections(diff string) map[string]string {
 	return sections
 }
 
-// scanDoc pulls the package doc comment out of the added lines. It is the one
-// piece of semantic content in a diff that a model could never infer from
-// identifiers — what the package is for, in the author's own words — and it is
-// true by construction, because the author wrote it in this very change.
-func scanDoc(lines []string) string {
-	var parts []string
-	for _, line := range lines {
-		text := strings.TrimSpace(strings.TrimPrefix(line, "+"))
-		if len(parts) == 0 {
-			if !strings.HasPrefix(text, "// Package ") {
-				continue
-			}
-			parts = append(parts, strings.TrimPrefix(text, "// "))
-		} else {
-			// Keep gathering while the sentence is unfinished: a doc comment
-			// wraps, and half of one reads as a mistake.
-			if !strings.HasPrefix(text, "//") || len(parts) >= docMaxLines {
-				break
-			}
-			parts = append(parts, strings.TrimSpace(strings.TrimPrefix(text, "//")))
-		}
-		if strings.HasSuffix(parts[len(parts)-1], ".") {
-			break
-		}
-	}
-	doc := strings.TrimSpace(strings.Join(parts, " "))
-	if i := strings.Index(doc, ". "); i >= 0 {
-		doc = doc[:i+1]
-	}
-	if len(doc) > docMaxBytes {
-		doc = doc[:docMaxBytes]
-		if i := strings.LastIndexByte(doc, ' '); i > 0 {
-			doc = doc[:i]
-		}
-	}
-	return doc
-}
-
 // boundHunks cuts a file's diff body down to at most maxHunksPerFile hunks of
 // at most maxHunkLines lines each, keeping both ends of a long hunk so the
 // shape of the change survives. It reports whether anything was dropped.
@@ -323,9 +278,7 @@ func trimHunk(lines []string, dropped *bool) []string {
 }
 
 // collectHistory learns the repository's conventions from its subjects. The
-// commits themselves are not kept: the prompt teaches its shape with one
-// invented example, because this repository's own messages were written from
-// diffs rather than from the specification the model is given.
+// commits themselves are not kept.
 func collectHistory(r Runner, d *Digest) {
 	if out, err := r.Run("log", "-n", strconv.Itoa(historySample), "--pretty=%s"); err == nil {
 		d.Convention, d.Scopes = learn(splitLines(out))

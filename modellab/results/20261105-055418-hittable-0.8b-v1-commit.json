@@ -1,0 +1,25 @@
+{
+  "model": "hittable-0.8b-v1-commit",
+  "endpoint": "http://127.0.0.1:8090",
+  "when": "2026-11-05T05:54:18.794501+06:00",
+  "host": "darwin/arm64",
+  "sets": [
+    "evalsets/commit/chronicle.jsonl",
+    "evalsets/commit/local.jsonl"
+  ],
+  "commit": {
+    "n": 322,
+    "modelRate": 0.7360248447204969,
+    "repairedRate": 0.15527950310559005,
+    "fallbackRate": 0.10869565217391304,
+    "validRate": 1,
+    "scopeMatch": 0.2,
+    "subjectF1": 0.13925149047294594,
+    "bodyRate": 0.8913043478260869,
+    "typeMatch": 0.2871287128712871,
+    "scopedN": 10,
+    "typedN": 101,
+    "p50ms": 1283,
+    "p95ms": 2422
+  }
+}

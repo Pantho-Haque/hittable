@@ -1,0 +1,19 @@
+{
+  "model": "hittable-0.8b-v1-body",
+  "endpoint": "http://127.0.0.1:8090",
+  "when": "2026-11-05T00:57:51.039944+06:00",
+  "host": "darwin/arm64",
+  "sets": [
+    "evalsets/body/claude.jsonl",
+    "evalsets/body/seed.jsonl"
+  ],
+  "body": {
+    "n": 120,
+    "jsonValid": 1,
+    "complete": 0.8833333333333333,
+    "keyRecall": 0.1361111111111111,
+    "templatesKept": 0.22580645161290322,
+    "noInvented": 0.6,
+    "p50ms": 3883
+  }
+}

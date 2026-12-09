@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 	"unicode"
 )
@@ -14,7 +13,8 @@ import (
 // anywhere above, below or nowhere at all.
 type Rules struct {
 	Types            []string
-	MaxHeader        int // 72
+	Scopes           []string // commitlint scope-enum; empty means any scope
+	MaxHeader        int      // 72
 	RequireType      bool
 	ForbidFullStop   bool
 	BodyLeadingBlank bool
@@ -65,6 +65,19 @@ func (r Rules) resolved() Rules {
 	return r
 }
 
+// knownScope reports whether a scope is allowed: any is, without a scope-enum.
+func (r Rules) knownScope(s string) bool {
+	if len(r.Scopes) == 0 {
+		return true
+	}
+	for _, k := range r.Scopes {
+		if k == s {
+			return true
+		}
+	}
+	return false
+}
+
 func (r Rules) knownType(t string) bool {
 	for _, k := range r.Types {
 		if k == t {
@@ -77,12 +90,13 @@ func (r Rules) knownType(t string) bool {
 // headerRe is the strict conventional header, used to read history.
 var headerRe = regexp.MustCompile(`^([a-z]+)(?:\(([^)]*)\))?(!)?: (.+)$`)
 
-// looseHeaderRe is what a small model tends to emit: stray spaces, a
-// capitalised type, an empty scope.
+// looseHeaderRe reads a sloppily written header: stray spaces, a capitalised
+// type, an empty scope.
 var looseHeaderRe = regexp.MustCompile(`^\s*([A-Za-z][\w.-]*)\s*(?:\(([^)]*)\))?\s*(!)?\s*:\s*(.*)$`)
 
-// Phrases that mean the model started talking to the user instead of writing
-// a commit message. Not a commitlint rule — ours. A commit subject is
+// Phrases that mean the text is talking to the reader (a chat assistant's
+// answer pasted in, say) instead of being a commit message. Not a commitlint
+// rule — ours. A commit subject is
 // imperative and never first person, so these cost nothing to forbid and they
 // are the difference between a refusal becoming "chore: i'm sorry, i can't
 // help with that" and being rejected outright.
@@ -93,48 +107,8 @@ var aiTells = []string{
 	"unfortunately, i",
 }
 
-// Fragments of this package's own prompt. A model that continues the prompt
-// instead of answering it emits these verbatim, which makes them free to
-// detect without knowing which prompt was sent — and they cannot occur in a
-// commit message that is describing a change.
-var promptEchoes = []string{
-	"staged files (", "branch: ", "working directory: ",
-	"starting point for the subject", "the summary was shortened",
-	"describe only what it shows", "you write git commit messages",
-	"you are given the directories that changed", "scopes in use",
-	"leading with the capability", "never mention how many files",
-	"each starting with", "new api:", "purpose:",
-}
-
-// Echoes reports whether the model handed back the prompt instead of
-// answering it. Any non-trivial line of the output appearing verbatim in the
-// prompt is the giveaway; the comparison ignores case and runs of whitespace
-// so a reflowed echo is caught too.
-func Echoes(msg, prompt string) bool {
-	if strings.TrimSpace(prompt) == "" {
-		return false
-	}
-	hay := " " + normaliseSpace(prompt) + " "
-	for _, line := range strings.Split(msg, "\n") {
-		norm := normaliseSpace(line)
-		// Short lines collide by chance — a path or a type name can legitimately
-		// appear in both.
-		if len(norm) < 24 {
-			continue
-		}
-		if strings.Contains(hay, " "+norm+" ") {
-			return true
-		}
-	}
-	return false
-}
-
-func normaliseSpace(s string) string {
-	return strings.ToLower(strings.Join(strings.Fields(s), " "))
-}
-
-// Product-brochure prose. A 3B given room to write fills it with claims about
-// qualities and benefits that a diff cannot support — "styled to be
+// Product-brochure prose: claims about qualities and benefits that a diff
+// cannot support — "styled to be
 // minimalistic and easy to use" about a component with no styling in it. Every
 // phrase here was checked against 300 commits of this repository's real
 // history and matched none of them, so the check costs no true messages.
@@ -161,16 +135,6 @@ func hasEditorial(s string) bool {
 	return false
 }
 
-func hasEcho(s string) bool {
-	low := strings.ToLower(s)
-	for _, frag := range promptEchoes {
-		if strings.Contains(low, frag) {
-			return true
-		}
-	}
-	return false
-}
-
 func hasTell(s string) bool {
 	low := strings.ToLower(s)
 	for _, tell := range aiTells {
@@ -183,7 +147,7 @@ func hasTell(s string) bool {
 
 // Validate checks a rendered message against the rules and returns the first
 // violation, named after the commitlint rule it breaks. The two body-* checks
-// at the end are ours, not commitlint's: a grammar cannot enforce semantics.
+// at the end are ours, not commitlint's.
 func Validate(msg string, r Rules) error {
 	r = r.resolved()
 	lines := strings.Split(strings.ReplaceAll(msg, "\r\n", "\n"), "\n")
@@ -211,6 +175,9 @@ func Validate(msg string, r Rules) error {
 		if strings.Contains(header, "(") && strings.TrimSpace(scope) == "" {
 			return errors.New("scope-empty: the scope parentheses are empty")
 		}
+		if scope != "" && !r.knownScope(scope) {
+			return fmt.Errorf("scope-enum: scope %q is not one of %s", scope, strings.Join(r.Scopes, ", "))
+		}
 		subject = sub
 	}
 
@@ -226,9 +193,6 @@ func Validate(msg string, r Rules) error {
 	if hasTell(subject) {
 		return fmt.Errorf("subject-preamble: the subject is talking to the reader, not describing the change: %q", subject)
 	}
-	if hasEcho(subject) {
-		return fmt.Errorf("subject-echo: the subject repeats the prompt rather than describing the change: %q", subject)
-	}
 	if hasEditorial(subject) {
 		return fmt.Errorf("subject-editorial: the subject claims a quality the changes cannot show: %q", subject)
 	}
@@ -240,9 +204,6 @@ func Validate(msg string, r Rules) error {
 	if body != "" {
 		if hasTell(body) {
 			return errors.New("body-preamble: the body is talking to the reader, not describing the change")
-		}
-		if hasEcho(body) {
-			return errors.New("body-echo: the body repeats the prompt rather than describing the change")
 		}
 		if hasEditorial(body) {
 			return errors.New("body-editorial: the body claims qualities or benefits the changes cannot show")
@@ -291,10 +252,9 @@ var typeSynonyms = map[string]string{
 	"builds": "build", "reverts": "revert",
 }
 
-// Repair mechanically fixes what a small model gets wrong about the form of a
-// commit message, and reports whether the result passes Validate. It never
-// invents content: an unusable message stays unusable so the caller falls back
-// to the heuristic rather than committing nonsense.
+// Repair mechanically fixes the form of a commit message, and reports whether
+// the result passes Validate. It never invents content: an unusable message
+// stays unusable, and the caller commits the text as written.
 func Repair(msg string, r Rules, fallbackType string) (string, bool) {
 	r = r.resolved()
 	body := ""
@@ -314,15 +274,18 @@ func Repair(msg string, r Rules, fallbackType string) (string, bool) {
 		typ, scope, bang, subject = splitHeader(header)
 		typ = repairType(typ, r, fallbackType)
 		scope = repairScope(scope)
+		if !r.knownScope(scope) {
+			scope = "" // no scope beats one the repository forbids
+		}
 	} else {
 		// Without a required type the whole header is the subject: splitting
 		// it would eat the first word of "add http: support".
 		subject = header
 	}
 	subject = repairSubject(subject, r)
-	if subject == "" || hasTell(subject) || hasEcho(subject) || hasEditorial(subject) {
-		// A refusal, an apology or a mouthful of the prompt is not a commit
-		// message with formatting problems; there is nothing here to repair
+	if subject == "" || hasTell(subject) || hasEditorial(subject) {
+		// A refusal or an apology is not a commit message with formatting
+		// problems; there is nothing here to repair
 		// into one.
 		return "", false
 	}
@@ -336,8 +299,8 @@ func Repair(msg string, r Rules, fallbackType string) (string, bool) {
 	return out, Validate(out, r) == nil
 }
 
-// unwrap peels the code fence and the chat preamble off a model's answer and
-// returns the lines that are left. The first of them is the header — which is
+// unwrap peels a code fence and a chat preamble off pasted text and returns
+// the lines that are left. The first of them is the header — which is
 // why the fence has to come off first, or "```" is read as the subject.
 func unwrap(msg string) []string {
 	text := strings.ReplaceAll(msg, "\r\n", "\n")
@@ -349,8 +312,8 @@ func unwrap(msg string) []string {
 	return stripPreamble(strings.Split(text, "\n"))
 }
 
-// stripPreamble drops the "Here is the commit message:" line a chat-tuned
-// model likes to open with, and any blank lines before the header.
+// stripPreamble drops a "Here is the commit message:" line, and any blank
+// lines before the header.
 func stripPreamble(lines []string) []string {
 	for len(lines) > 0 {
 		first := strings.TrimSpace(lines[0])
@@ -446,9 +409,8 @@ func repairSubject(subject string, r Rules) string {
 	return dropUnmatchedQuotes(s)
 }
 
-// dropUnmatchedQuotes removes a lone backtick or quote. A subject cut short by
-// the grammar's length ceiling keeps the opening mark and loses the closing
-// one, which is how "improve draft to `im" reached an editor.
+// dropUnmatchedQuotes removes a lone backtick or quote, as a subject cut short
+// keeps the opening mark and loses the closing one ("improve draft to `im").
 func dropUnmatchedQuotes(s string) string {
 	// Not the apostrophe: an odd count of those is "don't", not a dangling
 	// quote, and stripping it turns "i'm sorry" into a subject that no longer
@@ -485,7 +447,7 @@ func repairBody(body, subject string) string {
 	}
 	var kept []string
 	for _, line := range strings.Split(body, "\n") {
-		if !hasTell(line) && !hasEcho(line) {
+		if !hasTell(line) {
 			kept = append(kept, line)
 		}
 	}
@@ -501,64 +463,4 @@ func repairBody(body, subject string) string {
 		return ""
 	}
 	return body
-}
-
-// ---------- grammar ----------
-
-// Grammar emits GBNF that llama-server enforces during sampling, which makes
-// type-enum, type-case, subject-case, subject-full-stop, body-leading-blank
-// and the header cap structurally unviolatable rather than merely discouraged.
-// pickedType narrows the type alternation to the one the user chose.
-func Grammar(r Rules, pickedType string) string {
-	return grammarFor(r, pickedType, 0, 0)
-}
-
-// grammarFor is Grammar with an explicit bullet range. A body is only offered
-// when the caller asks for one, and the range scales with the size of the
-// change: demanding four bullets for a one-file commit is asking the model to
-// pad, which is asking it to invent.
-func grammarFor(r Rules, pickedType string, loBullets, hiBullets int) string {
-	r = r.resolved()
-	types := r.Types
-	if pickedType != "" && r.knownType(pickedType) {
-		types = []string{pickedType}
-	}
-
-	// A ceiling, not the cap. The sampler can only stop at a character count,
-	// which lands mid-word; capSubject cuts at a word boundary afterwards. So
-	// this is deliberately generous — a header one word too long is repaired
-	// cleanly, while a header cut at exactly the ceiling is not repairable at
-	// all.
-	maxSubject := r.MaxHeader - 2
-	if maxSubject < 8 {
-		maxSubject = 8
-	}
-
-	tail := ""
-	if hiBullets > 0 {
-		tail = ` "\n\n" bullets`
-	}
-
-	var b strings.Builder
-	if !r.RequireType || len(types) == 0 {
-		b.WriteString("root    ::= subject" + tail + "\n")
-	} else {
-		quoted := make([]string, 0, len(types))
-		for _, t := range types {
-			quoted = append(quoted, strconv.Quote(t))
-		}
-		b.WriteString("root    ::= header" + tail + "\n")
-		b.WriteString("header  ::= type scope? \"!\"? \": \" subject\n")
-		b.WriteString("type    ::= " + strings.Join(quoted, " | ") + "\n")
-		b.WriteString("scope   ::= \"(\" [a-z0-9] [a-z0-9-]* \")\"\n")
-	}
-	b.WriteString("subject ::= [a-z] [^\\n.]{3," + strconv.Itoa(maxSubject) + "}\n")
-	if hiBullets > 0 {
-		// The repetition counts the separators, so it is one less than the
-		// number of bullets at each end.
-		b.WriteString("bullets ::= bullet (\"\\n\" bullet){" +
-			strconv.Itoa(max(0, loBullets-1)) + "," + strconv.Itoa(max(0, hiBullets-1)) + "}\n")
-		b.WriteString("bullet  ::= \"- \" [^\\n]+\n")
-	}
-	return b.String()
 }

@@ -61,8 +61,7 @@ type session struct {
 }
 
 // startApp starts the binary on root in a cols×rows terminal. env replaces the
-// defaults (TERM, HOME, HITTABLE_HOME, PATH, LANG); the AI is always off and
-// the shell panel runs cat, so random keys never reach a real shell.
+// defaults (TERM, HOME, HITTABLE_HOME, PATH, LANG); the shell panel runs cat, so random keys never reach a real shell.
 func startApp(t *testing.T, root string, cols, rows int, env map[string]string) *session {
 	t.Helper()
 	bin := buildBinary(t)
@@ -70,7 +69,6 @@ func startApp(t *testing.T, root string, cols, rows int, env map[string]string) 
 		"TERM":          "xterm-256color",
 		"HOME":          t.TempDir(),
 		"HITTABLE_HOME": t.TempDir(),
-		"HITTABLE_AI":   "0",
 		"PATH":          os.Getenv("PATH"),
 		"LANG":          "en_US.UTF-8",
 		"SHELL":         "/bin/cat",

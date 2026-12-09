@@ -143,7 +143,7 @@ environment ask you first (or need `--allow-production`). `hittable mcp -h` list
 tools and the setup for each client.
 
 `uninstall` refuses while another hittable is running. Otherwise it removes `~/.hittable`
-(including anything `model enable` downloaded and every installed extension) and then deletes the binary from
+(including every installed extension) and then deletes the binary from
 `~/.local/bin`, `~/go/bin` and anywhere else on your `PATH`. Your project folders are left
 untouched.
 
@@ -168,18 +168,6 @@ button in the Extensions panel, `alt+x`) installs it for your account: Homebrew,
 or the official build in `~/.local` — never with sudo. Webview panels open in the browser. Debuggers, notebooks and custom
 editors are not supported. Microsoft-licensed extensions are refused. The full page is
 `content/docs/shellapp-extensions.md`.
-
-### `hittable model`
-
-| Command | What it does |
-| :--- | :--- |
-| `model enable` | show the disk and memory cost, ask, then download the runtime and the model |
-| `model status` | what is installed, how much disk, whether the server is running |
-| `model disable` | stop the server and free the memory, keep the files |
-| `model delete` | remove the model and runtime from this machine |
-
-`model enable` takes `-y`/`--yes` to skip the prompt and `--dry-run` to print the plan and
-stop. `model delete` also takes `-y`. See [AI commit messages](#ai-commit-messages).
 
 ---
 
@@ -217,12 +205,11 @@ Folding comes from indentation, the way VS Code folds a file with no folding pro
 line is a header when the next non-blank line is indented further. `ctrl+o` folds the block
 at the cursor, `alt+o` or the `[ ▾ Collapse ]` header button folds every block.
 
-Autocompletion is **not** AI. Suggestions appear after two word characters, or on
+Autocompletion suggestions appear after two word characters, or on
 `ctrl+space`, and are ranked in three tiers: request schema, language keywords, then
 identifiers already present in the buffer. `.hit` files additionally complete their own
 schema keys, the seven HTTP verbs on the `"method"` line, common header names inside
-`"headers"`, and content types after `Content-Type`. Nothing is sent anywhere and no model
-is involved.
+`"headers"`, and content types after `Content-Type`. Nothing is sent anywhere.
 
 **Markdown.** Open any `.md` file and press `ctrl+t` (or click `[ Text | Preview | Split ]`)
 to cycle editor, rendered preview, and a split whose preview follows the cursor as you
@@ -278,43 +265,7 @@ command's output again.
 
 ---
 
-## AI commit messages
-
-Opt-in. Nothing is downloaded, and no model process exists, until you run
-`hittable model enable`. That command prints exactly what it will cost in disk and memory,
-asks for confirmation, and does nothing if you say no or if stdin is not a terminal.
-
-```
-$ hittable model enable
-
-  Download
-    llama.cpp b11120 · macos-arm64                      11 MB
-    qwen2.5-coder 3B instruct · Q4_K_M                2.10 GB
-                                               ──────────
-    total                                            2.12 GB
-
-  Disk
-    installs to ~/.hittable                          2.13 GB
-    free now 245.1 GB, after                          243.0 GB
-
-  Memory
-    about 3.20 GB resident while generating
-    this machine has 16.00 GB
-    the server stops on its own after 10 idle minutes
-
-  Continue? [y/N]
-```
-
-It fetches a pinned llama.cpp `llama-server` build and
-`qwen2.5-coder-3b-instruct-q4_k_m.gguf` into `~/.hittable`, verifies SHA256 before
-installing anything, installs atomically, ad-hoc signs the binary on macOS, and finishes
-with a smoke test — spawn, `/health`, one 16-token completion — so a missing dylib or a
-corrupt GGUF surfaces then rather than silently inside the TUI a week later.
-
-Everything after that runs on your machine. The server listens on localhost, there is no
-network traffic once the download is done, and no part of your diff leaves the machine.
-
-### Using it
+## Commit messages
 
 Press `c` in the Git panel. If the repo's history is conventional, a type picker appears in
 the footer with the likely type already selected; `⏎` accepts it. A full editor then opens
@@ -324,115 +275,24 @@ with undo/redo, selection, mouse, folding and autocompletion.
 | Key | |
 | :--- | :--- |
 | `ctrl+s` | commit |
-| `ctrl+r` | redraft |
 | `esc` | cancel; the draft is kept for the next `c` |
 
-The editor opens before the model answers. A commitlint-valid message is in the buffer
-within a few milliseconds every time, and generation streams over it. If you start typing,
-your text is never overwritten.
-
-### What it will and will not say
-
-**It says what changed, not why.** The why is not in the diff. It is the one part of a
-commit message a model cannot recover, and it stays yours to write.
-
-The model is never handed a raw diff and asked for prose. It is given a *specification*
-built from the staged changes: the directories that changed, each package's own doc
-comment (written by you, in this very change, so it is semantic and true by construction),
-and the exported symbols the change adds. No file counts and no line counts — given a
-number a 3B model repeats the number instead of describing behaviour.
-
-It answers with a subject line and bullets, and both are checked back against that
-specification before you see them. A bullet naming a path or a symbol that is not in the
-staged change is dropped; a bullet that attributes a symbol to the wrong directory is
-dropped. If the subject itself names something invented, the whole answer is discarded. If
-too few bullets survive, the body falls back to the mechanical file summary. Decoding is
-also grammar-constrained by llama-server, which makes the conventional-commit shape, the
-lowercase subject, the missing trailing period and the 72-character cap structurally
-impossible to violate.
-
-This is deliberate. An earlier version let the model write free prose from the diff and it
-invented details — plausible file names, functions that did not exist. Grounding every
-claim against the change is what makes the output safe to commit.
-
-The footer tells you which path the draft took, so you always know what you are reading:
-`reformatted` when something was repaired or dropped, `model output rejected · heuristic
-draft` when nothing survived.
-
-### Without a model
-
-Everything works. `c` opens the same editor with the same flow; you get a mechanical draft
-derived from the staged diff — a conventional-commit subject and one bullet per directory
-with file names and `(+n −m)`. There is no separate code path for this: the draft is the
-same object the model is asked to improve on, so "no model installed" is the absence of a
-step, not a fallback branch.
-
-### Turning it off
-
-```sh
-hittable model disable   # stops the server, frees ~3.2 GB of RAM, keeps the files
-hittable model delete    # removes them and reclaims ~2.1 GB of disk
-```
-
-These are separate verbs on purpose. Conflating them would charge a two-gigabyte download
-to anyone who only wanted their memory back — after `disable`, `model enable` turns it
-straight back on with nothing to fetch.
-
-The server also stops on its own after ten idle minutes, and it is pre-warmed when the Git
-panel opens, which hides the ~2.8 s cold start.
-
-### Privacy
-
-Files that look like secrets — `.env*`, `*.pem`, `*.key`, `id_rsa*`, `*credential*` — are
-listed by name in the digest and their contents are never packed into a prompt. A canary
-test drives a real repository end to end to prove it. The traffic is localhost-only today,
-but this is the exact path that would ship to a remote provider the day anyone added one.
-
-### Speed
-
-On an Apple M2 the model generates at roughly 38 tokens/sec. A warm commit message takes
-about 3–5 seconds. A cold start adds around 2.8 s, which the pre-warm on Git-panel open
-normally hides.
+The draft is mechanical, derived from the staged diff: a conventional-commit subject and one
+bullet per directory with file names and `(+n −m)`.
 
 ---
 
 ## Configuration
 
-`~/.hittable/config.json`, created by `hittable model enable|disable`:
-
-```json
-{
-  "ai": {
-    "enabled": true,
-    "endpoint": "",
-    "model": "qwen2.5-coder-3b-instruct-q4_k_m",
-    "timeoutMs": 60000,
-    "completionTimeoutMs": 800,
-    "maxPromptBytes": 12000,
-    "idleMinutes": 10,
-    "temperature": 0.2
-  }
-}
-```
-
-An optional `<root>/hittable/config.json` overrides it per project and can be committed.
-A missing, unreadable or malformed file is never fatal — you get defaults plus a warning in
-the status line.
-
-Environment variables override both:
+Environment variables:
 
 | Variable | Effect |
 | :--- | :--- |
-| `HITTABLE_AI=0` | turn AI drafting off (`1`/`true`/`on`/`yes` and `0`/`false`/`off`/`no` are accepted) |
-| `HITTABLE_AI_ENDPOINT` | base URL of a server you already run; hittable will never spawn or download one |
-| `HITTABLE_AI_MODEL` | model identifier to request from that endpoint |
 | `HITTABLE_HOME` | relocate `~/.hittable` |
 | `HITTABLE_NODE=<path>` | the Node.js (20+) extensions run with, instead of the one found on the machine |
 | `HITTABLE_IMAGES=kitty\|blocks` | extension icons as real images (kitty graphics protocol) or half blocks |
 | `HITTABLE_EXT_REGISTRY=<url>` | an Open VSX mirror instead of open-vsx.org |
 | `HITTABLE_KEYLOG=<path>` | log the key names your terminal actually delivers |
-
-`ai.enabled` means "use a model if one is installed" — it is not a claim that one is.
 
 Extensions read their settings from `~/.hittable/settings.json` and the project's
 `.vscode/settings.json` (VS Code's format, comments allowed); alt+p › Preferences: Open
@@ -500,7 +360,7 @@ User Settings (JSON) opens the first.
 | Git: edit in split    | click the new (right) side of a split diff | the editor takes the right column, the index side stays on the left; removed lines red, added lines green, and each hunk gets `⟲` (revert) and `+` (stage) buttons in the gutter between them; `esc` back to the diff |
 | Git: status           | `+`/`s` `−`/`u` `a` `A` `e` `v` `z` `d` `D` `c` `S` `p` `P` `f` `⏎` `/` | stage · unstage · stage all · unstage all · edit in preview · inline⇄split · wrap lines · discard · undo all · commit · stash · push · pull · fetch · open/collapse · filter |
 | Git: commit type      | `←/→`, first letter, `⏎`, `esc` | Type picker (conventional repos only) |
-| Git: compose message  | `ctrl+s` commit · `ctrl+r` redraft · `esc` cancel | Message editor (full text editor: undo, selection, folding) |
+| Git: compose message  | `ctrl+s` commit · `esc` cancel | Message editor (full text editor: undo, selection, folding) |
 | Markdown view         | `ctrl+t` cycles Text → Preview → Split; click `[ Text \| Preview \| Split ]` | .md file open |
 | Preview scroll        | `jk` `↑↓` `pgup/pgdown` `g/G`, wheel | Preview focused (tab ⇄ editor in split) |
 | Find file             | `ctrl+p`, `/` in explorer, click `Find` | Global (fuzzy, skips node_modules etc.) |
@@ -570,9 +430,9 @@ make test       # go vet ./... && go test ./...
 make uninstall  # remove the installed binary
 ```
 
-`make test` passes on a machine with nothing downloaded, no llama-server and no network —
+`make test` passes on a machine with nothing downloaded and no network —
 that is the default state for every user and for CI. Tests point `HITTABLE_HOME` at a temp
-directory and set `HITTABLE_AI=0`.
+directory.
 
 Verify an install with:
 
@@ -586,9 +446,6 @@ file "$(which hittable)"   # confirm the architecture
 
 ## What it does not do
 
-- **No AI code completion built in.** The editor's own suggestions are buffer identifiers,
-  language keywords and the `.hit` schema, computed locally; anything more comes from
-  extensions you install (`hittable ext`).
 - **The commit body never explains why.** It describes what changed, grounded in the staged
   diff. The reasoning is not in the diff and is not invented.
 - **No integrated terminal on native Windows.** It needs a PTY, which Windows does not
@@ -606,7 +463,7 @@ file "$(which hittable)"   # confirm the architecture
 
 - `cmd/hittable` — entry point, CLI commands
 - `internal/` — `.hit` schema, env interpolation, HTTP engine, document store, git wrapper,
-  collection import/export, commit-message drafting, model host, VS Code extensions
+  collection import/export, commit-message drafting, VS Code extensions
   (`extensions` installs them, `exthost` runs them in Node, `noderuntime` provides Node)
 - `ui/` — Bubble Tea UI: explorer, request editor, response viewer, code editor, markdown
   preview, find palette, integrated terminal, Git panel

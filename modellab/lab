@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# lab: one command for every step of building hittable's model.
+# Run `./lab help` for the list. Everything it reads and writes stays inside this folder.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+export MODELLAB_DIR="$ROOT"
+
+GO="${GO:-$( [ -x /opt/homebrew/bin/go ] && echo /opt/homebrew/bin/go || command -v go )}"
+PY="$ROOT/.venv/bin/python"
+BIN="$ROOT/.state/bin"
+
+help() {
+  cat <<'EOF'
+lab: build, teach and test hittable's small AI model. Steps in order:
+
+  1  ./lab setup                  get everything: Python tools, the llama.cpp server,
+                                  the base model (weights for training, .gguf for running)
+  2  ./lab exam NAME              give a model the exams (every case) and save its score
+                                  NAME is a file in models/ without "-q4_k_m.gguf" (base: qwen3.5-0.8b)
+  3  ./lab examples WHAT          make teaching examples
+                                    code     hide pieces of real open-source code (completion)
+                                    v2       Claude's .hit examples + reviewed commits -> data/examples-v2/
+                                    teacher  an open model writes .hit examples (slow on a busy Mac)
+  4  ./lab train NAME --data DIR [--from OLD]
+                                  let the model practise on examples; writes runs/NAME/
+                                  e.g. ./lab train hittable-0.8b-v3 --data data/examples-v2 --from hittable-0.8b-v2
+  5  ./lab package NAME [8bit]    turn runs/NAME into models/NAME-q4_k_m.gguf (or -q8_0)
+  6  ./lab exam NAME              same exams as step 2, so the scores compare
+     ./lab compare A B ...        scores side by side, with pass/fail per job
+     ./lab speed NAME             start-up time, memory, words per second
+
+  Try a model by hand:
+     ./lab ask NAME "question"    one question, one answer
+     ./lab test NAME              each job once, with times and memory
+     ./lab serve NAME             keep it running at http://127.0.0.1:8090
+     ./lab agent NAME             the coding agent, in the current folder (asks before edits)
+
+  Other:
+     ./lab status                 what is on disk: models, training runs, data
+     ./lab report                 open results/report.html (the explained history)
+     ./lab publish                upload the final model to Hugging Face (asks first)
+
+New to this? Read README.md, then GLOSSARY.md.
+EOF
+}
+
+# go_tool NAME: build cmd/NAME once into .state/bin and print its path.
+go_tool() {
+  mkdir -p "$BIN"
+  if [ ! -x "$BIN/$1" ] || [ -n "$(find cmd internal -newer "$BIN/$1" -name '*.go' -print -quit)" ]; then
+    "$GO" build -o "$BIN/$1" "./cmd/$1"
+  fi
+  echo "$BIN/$1"
+}
+
+# gguf NAME|FILE: the model file for a name, e.g. hittable-0.8b-v2 -> models/hittable-0.8b-v2-q4_k_m.gguf
+gguf() {
+  local n="$1"
+  for f in "$n" "models/$n" "models/$n.gguf" "models/$n-q4_k_m.gguf"; do
+    [ -f "$f" ] && { echo "$ROOT/${f#"$ROOT/"}"; return; }
+  done
+  echo "no model file for '$n' (looked in models/). ./lab status lists them." >&2
+  exit 1
+}
+
+# pip_install ARGS: install into .venv with uv when present, else pip (added if missing).
+pip_install() {
+  if command -v uv >/dev/null; then uv pip install -q --python "$PY" "$@"
+  else "$PY" -m pip --version >/dev/null 2>&1 || "$PY" -m ensurepip -q; "$PY" -m pip install -q "$@"; fi
+}
+
+need_py() { [ -x "$PY" ] || { echo "Python tools are not installed: run ./lab setup"; exit 1; }; }
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  help|-h|--help) help ;;
+
+  setup)
+    echo "== Python tools (.venv)"
+    [ -x "$PY" ] || python3 -m venv .venv
+    pip_install --no-deps -r training/requirements-mac.lock   # the exact versions that trained v1 and v2
+    echo "== llama.cpp server program (runtime/)"
+    "$(go_tool model)" setup --yes
+    echo "== llama.cpp source, for its model converter (tools/llama.cpp)"
+    TAG=$(cat runtime/current)
+    [ -d tools/llama.cpp ] || git clone -q --depth 1 --branch "$TAG" https://github.com/ggml-org/llama.cpp tools/llama.cpp
+    echo "== base model weights for training (data/base-model)"
+    [ -s data/base-model/config.json ] || "$PY" -c "from huggingface_hub import snapshot_download as d; d('Qwen/Qwen3.5-0.8B', revision='2fc06364715b967f1860aea9cf38778875588b17', local_dir='data/base-model')"
+    echo "== base model .gguf for running (models/qwen3.5-0.8b.gguf)"
+    [ -s models/qwen3.5-0.8b.gguf ] || "$(go_tool exam)" fetch qwen3.5-0.8b
+    echo "ready. next: ./lab exam qwen3.5-0.8b"
+    ;;
+
+  exam)    n="${1:?usage: ./lab exam NAME [--task commit,fim] [--limit N]}"; shift; scoring/exam.sh "$n" "$(gguf "$n")" "$@" ;;
+  compare) "$(go_tool exam)" compare "$@" ;;
+  speed)   need_py; n="${1:?usage: ./lab speed NAME}"; "$PY" scoring/speed_test.py --name "$n" --gguf "$(gguf "$n")" --model-tool "$(go_tool model)" ;;
+
+  examples)
+    what="${1:?usage: ./lab examples code|v2|teacher}"; shift
+    case "$what" in
+      code)    teaching/make_code_examples.sh "$@" ;;
+      v2)      need_py; "$PY" teaching/build_v2_examples.py "$@" ;;
+      teacher) need_py; teaching/teach_with_open_model.sh "$@" ;;
+      *) echo "unknown: $what (code, v2 or teacher)"; exit 1 ;;
+    esac ;;
+
+  train)   need_py; n="${1:?usage: ./lab train NAME --data DIR [--from OLD]}"; shift
+           mkdir -p "runs/$n"; "$PY" training/train.py --name "$n" "$@" 2>&1 | tee -a "runs/$n/train.log" ;;
+  package) need_py; packaging/package.sh "$@" ;;
+  publish) packaging/publish.sh "$@" ;;
+
+  ask)     n="${1:?usage: ./lab ask NAME \"question\"}"; shift; "$(go_tool model)" ask --gguf "$(gguf "$n")" "$@" ;;
+  test)    n="${1:?usage: ./lab test NAME}"; shift; "$(go_tool model)" test --gguf "$(gguf "$n")" "$@" ;;
+  serve)   n="${1:?usage: ./lab serve NAME}"; shift; "$(go_tool model)" serve --gguf "$(gguf "$n")" "$@" ;;
+  agent)   n="${1:?usage: ./lab agent NAME}"; shift; "$(go_tool model)" agent --gguf "$(gguf "$n")" "$@" ;;
+
+  status)
+    echo "models/   (the files you can run)"
+    for f in models/*.gguf; do [ -e "$f" ] && printf '  %-45s %s\n' "$(basename "$f")" "$(du -h "$f" | cut -f1)"; done
+    echo "runs/     (training results, before packaging)"
+    for d in runs/*/; do [ -f "$d/adapters.safetensors" ] && printf '  %-45s %s\n' "$(basename "$d")" "$(du -sh "$d" | cut -f1)"; done
+    echo "data/     (examples and downloads)"
+    for d in data/*/; do [ -d "$d" ] && printf '  %-45s %s\n' "$(basename "$d")" "$(du -sh "$d" | cut -f1)"; done
+    echo "runtime/  llama.cpp $(cat runtime/current 2>/dev/null || echo 'not installed: ./lab setup')"
+    ;;
+
+  report)  open results/report.html 2>/dev/null || echo "open $ROOT/results/report.html in a browser" ;;
+  *) echo "unknown step: $cmd"; echo; help; exit 1 ;;
+esac

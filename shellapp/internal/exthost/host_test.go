@@ -324,3 +324,31 @@ func status(t *testing.T, u, host string) int {
 	resp.Body.Close()
 	return resp.StatusCode
 }
+
+// The app gone but stdin still open (macOS has no parent-death signal): a
+// write to the broken stdout must end the host, not spin in its error handler.
+func TestHostExitsWhenStdoutBreaks(t *testing.T) {
+	node := nodeOrSkip(t)
+	t.Setenv("HITTABLE_HOME", t.TempDir())
+	script, err := scriptPath()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(node, script)
+	stdin, _ := cmd.StdinPipe()
+	defer stdin.Close()
+	stdout, _ := cmd.StdoutPipe()
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Close()                      // the reader goes away
+	io.WriteString(stdin, "not json\n") // the host logs it: a write to the broken pipe
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		cmd.Process.Kill()
+		t.Fatal("the host kept running after its stdout broke")
+	}
+}

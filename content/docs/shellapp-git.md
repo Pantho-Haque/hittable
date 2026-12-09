@@ -81,6 +81,4 @@ A git command that fails — a commit a pre-commit or commit-msg hook refuses, a
 
 Press <kbd>c</kbd>. If the repository's history follows conventional commits, a type picker appears in the footer with the likely type preselected; <kbd>⏎</kbd> accepts it. A full editor then opens over the detail pane already holding a valid draft: a conventional subject under 72 characters and one bullet per directory with file names and `(+n −m)`. <kbd>ctrl+s</kbd> commits, <kbd>esc</kbd> cancels and keeps the draft for the next <kbd>c</kbd>.
 
-With a local model installed the same editor fills in before the model answers, and the model's rewrite streams over the draft, checked claim by claim against the staged changes. If you start typing, your text is never overwritten. <kbd>ctrl+r</kbd> asks for another draft. How that works, and how to turn it on or off, is on the [next page](/docs/shellapp-ai).
-
 The rules are those of `@commitlint/config-conventional`: the eleven types (`feat fix docs style refactor perf test build ci chore revert`), lowercase type, no trailing period, a blank line before the body. In a repository without conventional history the drafter uses plain imperative subjects and never invents a type or scope.

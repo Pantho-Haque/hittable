@@ -10,12 +10,11 @@ import (
 	"github.com/hittable/shellapp/internal/gitx"
 )
 
-// TestSecretsNeverPacked drives the real thing end to end -- a temp repo, a
-// real staged diff, Collect then Pack -- and asserts a canary value planted in
-// every sensitive-looking file is absent from the prompt while the filenames
-// survive. The traffic is localhost-only today, but this is the code path that
-// would carry a diff to a remote provider the day anyone adds one.
-func TestSecretsNeverPacked(t *testing.T) {
+// TestSecretsNeverRead drives the real thing end to end -- a temp repo, a real
+// staged diff, Collect then Generate -- and asserts a canary value planted in
+// every sensitive-looking file is absent from the digest and the draft while
+// the filenames survive.
+func TestSecretsNeverRead(t *testing.T) {
 	dir := t.TempDir()
 	run := func(a ...string) {
 		c := exec.Command("git", append([]string{"-C", dir}, a...)...)
@@ -52,14 +51,19 @@ func TestSecretsNeverPacked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	packed := d.Pack(12000)
-	if strings.Contains(packed, canary) {
-		t.Fatalf("SECRET LEAKED into the packed prompt:\n%s", packed)
+	listed := map[string]bool{}
+	for _, c := range d.Files {
+		listed[c.Path] = true
+		if strings.Contains(strings.Join(c.Hunks, "\n"), canary) {
+			t.Fatalf("SECRET LEAKED into the digest of %s", c.Path)
+		}
+	}
+	if msg := Generate(d, Options{}).String(); strings.Contains(msg, canary) {
+		t.Fatalf("SECRET LEAKED into the draft:\n%s", msg)
 	}
 	for _, name := range []string{".env", "server.pem", "tls.key", "id_rsa"} {
-		if !strings.Contains(packed, name) {
+		if !listed[name] {
 			t.Errorf("%s should still be listed by name", name)
 		}
 	}
-	t.Logf("no canary in %d bytes; sensitive files listed by name only", len(packed))
 }

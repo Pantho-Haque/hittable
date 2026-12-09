@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// One row per commitlint rule, then the failures a 3B model actually produces.
+// One row per commitlint rule, then the malformed messages Repair must handle.
 // wantRule is the prefix of the error Validate must return ("" means the
 // message is already valid); wantRepaired is the exact text Repair must
 // produce with "feat" as the picker's type.
@@ -121,14 +121,14 @@ func TestValidateAndRepair(t *testing.T) {
 			wantOK:       true,
 		},
 		{
-			name:         "fenced model output",
+			name:         "fenced message",
 			in:           "```\nfeat: add fold all\n\nit collapses every block\n```",
 			wantRule:     "type-empty",
 			wantRepaired: "feat: add fold all\n\nit collapses every block",
 			wantOK:       true,
 		},
 		{
-			name:         "fenced model output with a language tag",
+			name:         "fenced message with a language tag",
 			in:           "```text\nfeat(git): add the type picker\n```",
 			wantRule:     "type-empty",
 			wantRepaired: "feat(git): add the type picker",
@@ -158,7 +158,7 @@ func TestValidateAndRepair(t *testing.T) {
 		{
 			// A refusal is not a commit message with formatting problems.
 			// Repairing it would commit "chore: i'm sorry, i can't help".
-			name:     "a model refusal is not repairable",
+			name:     "a refusal is not repairable",
 			in:       "I'm sorry, I can't help with that request.",
 			wantRule: "type-empty",
 			wantOK:   false,
@@ -174,19 +174,6 @@ func TestValidateAndRepair(t *testing.T) {
 			in:       "feat(git): i'm sorry, the diff is too large",
 			wantRule: "subject-preamble",
 			wantOK:   false,
-		},
-		{
-			// The model continued the prompt instead of answering it.
-			name:     "a subject carrying an instruction fragment is rejected",
-			in:       "feat(shellapp): staged files (3): add the type picker",
-			wantRule: "subject-echo",
-			wantOK:   false,
-		},
-		{
-			name:     "a body echoing the prompt is rejected",
-			in:       "feat(shellapp): add the type picker\n\nbranch: main\nstaged files (2):\nM ui/view.go (+3 -1)",
-			wantRule: "body-echo",
-			wantOK:   true, // the echoed lines are dropped; the header stands
 		},
 		{
 			name:         "a dangling backtick from a cut-short subject is removed",
@@ -303,47 +290,7 @@ func TestValidateWithoutAConvention(t *testing.T) {
 	}
 }
 
-func TestGrammar(t *testing.T) {
-	rules := DefaultRules()
-	all := Grammar(rules, "")
-	for _, typ := range rules.Types {
-		if !strings.Contains(all, `"`+typ+`"`) {
-			t.Errorf("Grammar() is missing type %q", typ)
-		}
-	}
-
-	picked := Grammar(rules, "fix")
-	if !strings.Contains(picked, `type    ::= "fix"`+"\n") {
-		t.Errorf("Grammar(picked) did not narrow the type alternation:\n%s", picked)
-	}
-	if strings.Contains(picked, `"feat"`) {
-		t.Errorf("Grammar(picked) still offers other types:\n%s", picked)
-	}
-	if picked != Grammar(rules, "fix") {
-		t.Error("Grammar is not stable for the same rules and type")
-	}
-	if strings.Contains(picked, `"nonsense"`) {
-		t.Error("Grammar accepted a type outside the enum")
-	}
-	// An unknown pick falls back to the full enum rather than emitting a
-	// grammar the server would reject.
-	if Grammar(rules, "nonsense") != all {
-		t.Error("Grammar(unknown type) should fall back to the full enum")
-	}
-	for _, want := range []string{"root", "scope", "subject"} {
-		if !strings.Contains(all, want+" ") {
-			t.Errorf("Grammar() is missing the %q rule:\n%s", want, all)
-		}
-	}
-	// The grammar stops at the header. A body the model cannot write is a
-	// body it cannot invent, which is the whole point of the split.
-	if strings.Contains(all, "body") || strings.Contains(all, `\n\n`) {
-		t.Errorf("the grammar still allows a body:\n%s", all)
-	}
-}
-
-// The grammar can only stop the sampler at a character count, which lands
-// mid-word; Repair is what cuts cleanly.
+// A header over the cap is cut at a word boundary, never mid-word.
 func TestRepairCutsHeadersAtAWordBoundary(t *testing.T) {
 	rules := DefaultRules()
 	inputs := []string{
@@ -374,18 +321,8 @@ func TestRepairCutsHeadersAtAWordBoundary(t *testing.T) {
 	}
 }
 
-// The grammar's ceiling is deliberately generous, because a header one word
-// too long is repairable and one cut at exactly the ceiling is not.
-func TestGrammarLeavesRoomForRepairToCutCleanly(t *testing.T) {
-	g := Grammar(DefaultRules(), "feat")
-	if !strings.Contains(g, "{3,70}") {
-		t.Errorf("subject ceiling should be MaxHeader-2, giving Repair room to cut at a word boundary:\n%s", g)
-	}
-}
-
-// The bodies a real qwen2.5-coder-3b produced for a single staged file. The
-// subjects were good; the bodies described a preview, styling and syntax
-// highlighting that do not exist anywhere in the diff.
+// Bodies that describe qualities a diff cannot show (a preview, styling,
+// syntax highlighting that do not exist anywhere in the change).
 func TestRejectsConfabulatedBodies(t *testing.T) {
 	rules := DefaultRules()
 	confabulated := []string{

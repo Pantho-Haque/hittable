@@ -1,0 +1,12 @@
+{
+  "name": "hittable-0.8b-v1",
+  "gguf": "hittable-0.8b-v1-q4_k_m.gguf",
+  "fileBytes": 529297344,
+  "coldStartS": 1.48,
+  "rssIdleBytes": 942555136,
+  "rssAfterBytes": 1018150912,
+  "promptTokPerS": 284.6,
+  "genTokPerS": 39.6,
+  "wall128S": 3.33,
+  "runs": 5
+}

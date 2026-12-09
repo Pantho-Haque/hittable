@@ -1,0 +1,14 @@
+{
+  "ai": {
+    "enabled": true,
+    "endpoint": "",
+    "model": "",
+    "timeoutMs": 60000,
+    "completionTimeoutMs": 800,
+    "maxPromptBytes": 12000,
+    "idleMinutes": 10,
+    "temperature": 0.2,
+    "completion": false,
+    "assist": false
+  }
+}

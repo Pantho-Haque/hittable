@@ -161,6 +161,18 @@ func (s *session) hoverOn(text string, dx, dy int) bool {
 	return true
 }
 
+// waitFor polls the screen until text appears, for steps that depend on the
+// network or a language server; it reports a miss and carries on.
+func (s *session) waitFor(text string, timeout time.Duration) bool {
+	for end := time.Now().Add(timeout); time.Now().Before(end); s.wait(200 * time.Millisecond) {
+		if _, _, ok := s.find(text); ok {
+			return true
+		}
+	}
+	fmt.Fprintf(os.Stderr, "capture: %q did not appear within %s\n", text, timeout)
+	return false
+}
+
 func (s *session) close() {
 	s.p.Kill()
 	time.Sleep(100 * time.Millisecond)
@@ -176,4 +188,7 @@ var keySeq = map[string]string{
 	"ctrl+t": "\x14", "ctrl+y": "\x19", "ctrl+z": "\x1a",
 	"alt+f": "\x1bf", "alt+g": "\x1bg", "alt+b": "\x1bb", "alt+z": "\x1bz",
 	"F5": "\x1b[15~", "F1": "\x1bOP",
+	"end": "\x1b[F", "home": "\x1b[H",
+	"alt+o": "\x1bo", "alt+p": "\x1bp", "alt+x": "\x1bx", "alt+h": "\x1bh",
+	"F8": "\x1b[19~", "F12": "\x1b[24~",
 }

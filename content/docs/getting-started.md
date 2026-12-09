@@ -91,4 +91,3 @@ Or from inside the terminal app: <kbd>ctrl+g</kbd> opens the [Git panel](/docs/s
 
 - Keep the keyboard close: [web shortcuts](/docs/web-app#keyboard-shortcuts), [terminal reference](/docs/shellapp-keyboard).
 - Run your own instance so request traffic and the GitHub OAuth app are yours: [Self-hosting](/docs/self-hosting).
-- Let a small local model write your commit messages: [Commit messages with a local model](/docs/shellapp-ai).

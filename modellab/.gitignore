@@ -1,0 +1,20 @@
+# Everything below is downloaded or generated; `./lab setup` and the steps recreate it.
+# Python environment
+.venv/
+# base model weights, code sources, teacher models, training examples
+data/
+# training output: the trained layer, checkpoints, merged weights
+runs/
+# the llama.cpp server program, and llama.cpp's source (its model converter)
+runtime/
+tools/
+logs/
+.state/
+# model files are big: they are published, never committed
+*.gguf
+__pycache__/
+.DS_Store
+# per-case outputs quote eval data (CommitChronicle messages); the .json / .md summaries are kept
+results/*-cases.jsonl
+# fetched on demand; each repository keeps its own licence
+exams/commit/chronicle.jsonl

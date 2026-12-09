@@ -1,0 +1,19 @@
+{
+  "model": "qwen3.5-0.8b-base-body",
+  "endpoint": "http://127.0.0.1:8090",
+  "when": "2026-11-05T01:11:07.105687+06:00",
+  "host": "darwin/arm64",
+  "sets": [
+    "evalsets/body/claude.jsonl",
+    "evalsets/body/seed.jsonl"
+  ],
+  "body": {
+    "n": 120,
+    "jsonValid": 1,
+    "complete": 0.95,
+    "keyRecall": 0.047222222222222214,
+    "templatesKept": 0.41935483870967744,
+    "noInvented": 0.9666666666666667,
+    "p50ms": 3178
+  }
+}

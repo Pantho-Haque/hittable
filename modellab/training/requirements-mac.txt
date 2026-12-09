@@ -1,0 +1,8 @@
+# The Python tools for training and packaging on a Mac (Apple Silicon), by purpose.
+# ./lab setup installs the exact versions that trained v1 and v2, from requirements-mac.lock
+# (installed as listed, without re-resolving: mlx-lm runs with llama.cpp's converter's
+# transformers 4.57.6 there, which its own metadata does not allow but works).
+#
+# training:   mlx, mlx-lm
+# packaging:  torch, transformers, gguf, sentencepiece, protobuf (llama.cpp's .gguf converter)
+# downloads:  huggingface_hub

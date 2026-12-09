@@ -172,7 +172,6 @@ Every editor is the same component: the Text view, the Params / Headers / Body /
 | :--- | :--- |
 | `←/→`, first letter, `⏎`, `esc` | type picker (conventional repos only) |
 | `ctrl+s` | commit |
-| `ctrl+r` | redraft with the model, when one is installed |
 | `esc` | cancel; the draft is kept for the next `c` |
 
 ### Commits · Branches · Stashes · Blame

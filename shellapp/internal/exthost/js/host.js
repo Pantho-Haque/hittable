@@ -21,6 +21,10 @@ const readline = require('readline');
 
 const rpcWrite = process.stdout.write.bind(process.stdout);
 function send(msg) { rpcWrite(JSON.stringify(msg) + '\n'); }
+// A broken stdout means the app is gone (macOS has no parent-death signal, and
+// stdin can stay open). Logging the EPIPE would write to stdout again and spin
+// forever in the uncaught-exception handler, so exit.
+process.stdout.on('error', () => process.exit(0));
 
 function log(level, ...args) {
   const text = args.map(a => (typeof a === 'string' ? a : util.inspect(a, { depth: 4 }))).join(' ');

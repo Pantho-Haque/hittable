@@ -1,0 +1,12 @@
+{
+  "name": "qwen3.5-0.8b-base",
+  "gguf": "qwen3.5-0.8b.gguf",
+  "fileBytes": 532517120,
+  "coldStartS": 1.51,
+  "rssIdleBytes": 946388992,
+  "rssAfterBytes": 1022066688,
+  "promptTokPerS": 255.2,
+  "genTokPerS": 36.9,
+  "wall128S": 3.56,
+  "runs": 5
+}

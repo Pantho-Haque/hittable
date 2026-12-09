@@ -91,11 +91,7 @@ Terminal-app releases are tagged `sh-v*` and browser-extension releases `ext-v*`
 
 ### Does the Git panel send my code anywhere?
 
-No. Without a model it drafts commit messages from the staged diff locally. With `hittable model enable` a model runs on your machine, on localhost, and files that look like secrets are never packed into a prompt. `HITTABLE_AI=0` turns the model off entirely.
-
-### How much does the local model cost?
-
-About 2.1 GB of disk and 3.2 GB of memory while generating. `hittable model disable` frees the memory and keeps the files; `hittable model delete` removes them.
+No. The commit message draft is built on your machine from the staged diff.
 
 ### Can I use VS Code extensions?
 
@@ -107,7 +103,7 @@ Extensions with code run in the Node.js on your machine (20 or newer). If there 
 
 ### Where does the terminal app keep its state?
 
-`~/.hittable` (or `$HITTABLE_HOME`): the runtime, model, logs, `config.json`, `settings.json`, installed extensions and their data. `hittable uninstall` removes it along with the binary and leaves your project folders alone.
+`~/.hittable` (or `$HITTABLE_HOME`): logs, `settings.json`, installed extensions and their data. `hittable uninstall` removes it along with the binary and leaves your project folders alone.
 
 ## Still stuck
 

@@ -157,8 +157,8 @@ func TestCollect(t *testing.T) {
 	if len(env.Hunks) != 0 {
 		t.Errorf("a secret must never be read: %q", env.Hunks)
 	}
-	if strings.Contains(d.Pack(DefaultBudget), "hunter2") {
-		t.Error("the secret reached the packed prompt")
+	if strings.Contains(Generate(d, Options{}).String(), "hunter2") {
+		t.Error("the secret reached the draft")
 	}
 
 	// History: two conventional commits, newest first.
@@ -208,7 +208,7 @@ func TestCollectScansSymbolsBeforeTrimmingHunks(t *testing.T) {
 
 	var test strings.Builder
 	test.WriteString("package gitpanel\n\nimport \"testing\"\n\n")
-	test.WriteString("func TestComposeStreamsModelOutput(t *testing.T) {}\n\n")
+	test.WriteString("func TestComposeOpensTheEditor(t *testing.T) {}\n\n")
 	for i := 0; i < 50; i++ {
 		test.WriteString("// filler\n")
 	}

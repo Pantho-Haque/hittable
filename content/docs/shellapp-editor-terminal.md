@@ -20,7 +20,7 @@ Folding comes from indentation, the way VS Code folds a file that has no folding
 
 ### Completion
 
-Suggestions appear after two word characters, or on <kbd>ctrl+space</kbd>. They are computed locally and ranked in three tiers: request schema, language keywords, identifiers already in the buffer. Keyword sets exist for Go, Python, JavaScript, TypeScript, Rust, JSON and YAML. `.hit` files additionally complete their own keys (`method`, `url`, `headers`, `params`, `body`, `response`), the HTTP verbs on the `"method"` line, common header names inside `"headers"`, and content types after `Content-Type`. No model is involved and nothing leaves the machine. Files over 512 KB skip the identifier scan.
+Suggestions appear after two word characters, or on <kbd>ctrl+space</kbd>. They are computed locally and ranked in three tiers: request schema, language keywords, identifiers already in the buffer. Keyword sets exist for Go, Python, JavaScript, TypeScript, Rust, JSON and YAML. `.hit` files additionally complete their own keys (`method`, `url`, `headers`, `params`, `body`, `response`), the HTTP verbs on the `"method"` line, common header names inside `"headers"`, and content types after `Content-Type`. Nothing leaves the machine. Files over 512 KB skip the identifier scan.
 
 ### Language features from extensions
 

@@ -7,6 +7,9 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/hittable/shellapp/internal/extensions"
+	"github.com/hittable/shellapp/internal/hithome"
 )
 
 // scene is one beat of the walkthrough. Focus is the cell rectangle the video
@@ -33,7 +36,9 @@ func main() {
 	out := flag.String("out", "../marketing/video/public/capture.json", "where to write the capture")
 	cols := flag.Int("cols", 132, "terminal columns")
 	rows := flag.Int("rows", 36, "terminal rows")
+	which := flag.String("script", "tour", "tour (the walkthrough) or ide (editor, extensions, git extras)")
 	flag.Parse()
+	ideMode = *which == "ide"
 
 	tmp, err := os.MkdirTemp("", "hittable-capture-")
 	if err != nil {
@@ -51,12 +56,38 @@ func main() {
 		fail(err)
 	}
 
+	if ideMode {
+		// Extensions install into a throwaway home, never the user's ~/.hittable.
+		home := filepath.Join(tmp, "home")
+		if err := os.Setenv(hithome.EnvHome, home); err != nil {
+			fail(err)
+		}
+		// Red Hat's YAML extension asks about telemetry on first use; answer it up front.
+		if err := os.MkdirAll(home, 0o755); err != nil {
+			fail(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, "settings.json"), []byte(`{ "redhat.telemetry.enabled": false }`+"\n"), 0o644); err != nil {
+			fail(err)
+		}
+		// Icons as half blocks: the emulator recording the frames has no kitty
+		// graphics, and the terminal this runs from may well be kitty or Ghostty.
+		if err := os.Setenv("HITTABLE_IMAGES", "blocks"); err != nil {
+			fail(err)
+		}
+		if err := extensions.Trust(root); err != nil {
+			fail(err)
+		}
+	}
+
 	s := newSession(root, *cols, *rows)
 	defer s.close()
 	rec := newRecorder(*cols, *rows)
 	stop := rec.run(s, 40*time.Millisecond)
 
 	scenes := script()
+	if ideMode {
+		scenes = ideScript()
+	}
 	for i := range scenes {
 		sc := &scenes[i]
 		sc.StartMs = s.ms()

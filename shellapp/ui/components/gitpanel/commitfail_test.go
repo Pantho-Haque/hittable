@@ -39,8 +39,8 @@ func TestCommitFailureNamesTheError(t *testing.T) {
 func TestRefusedCommitKeepsTheMessage(t *testing.T) {
 	p := &Panel{committing: "feat: keep me\n\nbody"}
 	p.Done(DoneMsg{Label: "commit", Err: errors.New(lintStagedOut)})
-	if p.draft != "feat: keep me\n\nbody" || !p.draftEdited {
-		t.Errorf("draft = %q (edited %v)", p.draft, p.draftEdited)
+	if p.draft != "feat: keep me\n\nbody" {
+		t.Errorf("draft = %q", p.draft)
 	}
 	if !strings.Contains(p.Message, "host.js") {
 		t.Errorf("message = %q", p.Message)

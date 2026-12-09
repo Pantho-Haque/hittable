@@ -1,0 +1,55 @@
+{
+  "model": "hittable-0.8b-v1-q8_0",
+  "endpoint": "http://127.0.0.1:8090",
+  "when": "2026-11-04T23:01:55.454009+06:00",
+  "host": "darwin/arm64",
+  "sets": [
+    "evalsets/commit/chronicle.jsonl",
+    "evalsets/commit/local.jsonl",
+    "evalsets/fim/local.jsonl",
+    "evalsets/body/claude.jsonl",
+    "evalsets/body/seed.jsonl",
+    "evalsets/explain/claude.jsonl",
+    "evalsets/explain/seed.jsonl"
+  ],
+  "commit": {
+    "n": 322,
+    "modelRate": 0.6335403726708074,
+    "repairedRate": 0.2204968944099379,
+    "fallbackRate": 0.14596273291925466,
+    "validRate": 1,
+    "scopeMatch": 0.2,
+    "subjectF1": 0.14065476277514832,
+    "bodyRate": 0.8540372670807453,
+    "typeMatch": 0.27722772277227725,
+    "scopedN": 10,
+    "typedN": 101,
+    "p50ms": 1638,
+    "p95ms": 3264
+  },
+  "fim": {
+    "n": 200,
+    "exact": 0.21,
+    "firstLine": 0.24,
+    "editSim": 0.5530743169668583,
+    "parseRate": 0.7777777777777778,
+    "emptyRate": 0,
+    "p50ms": 1424,
+    "p95ms": 2808
+  },
+  "body": {
+    "n": 120,
+    "jsonValid": 1,
+    "complete": 0.8916666666666667,
+    "keyRecall": 0.23541666666666666,
+    "templatesKept": 0.06451612903225806,
+    "noInvented": 0.75,
+    "p50ms": 2504
+  },
+  "explain": {
+    "n": 84,
+    "mentionRecall": 0.8234126984126983,
+    "shapeOK": 1,
+    "p50ms": 1810
+  }
+}

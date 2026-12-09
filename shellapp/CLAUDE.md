@@ -313,6 +313,7 @@ internal/
 ├── extensions/                   # Open VSX client, .vsix install/verify, index, trust, themes, snippets, language ids
 ├── exthost/                      # Node extension host (js/host.js), JSON-RPC, webview server, UTF-16 columns
 ├── noderuntime/                  # pinned Node.js download / HITTABLE_NODE
+├── download/                     # resumable, retrying, SHA-256-verified download; safe zip/tar.gz extract; FreeDisk, ProcessAlive
 └── (env.json is read and saved by ui/screens; requests run in hitfile.ExecuteAndCapture;
      the tree lives in ui/components/explorer. The old envfile, httpclient and
      internal/explorer packages were never wired in and were removed.)
@@ -473,7 +474,7 @@ send binding.
 | Resize cursor         | hover any splitter | the splitter lights up; terminals that honour OSC 22 (kitty, Ghostty, WezTerm, foot, xterm) also show a resize pointer |
 | Git: status           | `+`/`s` `−`/`u` `a` `A` `e` `v` `z` `d` `D` `c` `S` `p` `P` `f` `⏎` `/` | stage · unstage · stage all · unstage all · edit in preview · inline⇄split · wrap lines · discard · undo all · commit · stash · push · pull · fetch · open/collapse · filter |
 | Git: commit type      | `←/→`, first letter, `⏎`, `esc` | Type picker (conventional repos only) |
-| Git: compose message  | `ctrl+s` commit · `ctrl+r` redraft · `esc` cancel | Message editor (full text editor: undo, selection, folding) |
+| Git: compose message  | `ctrl+s` commit · `esc` cancel | Message editor (full text editor: undo, selection, folding) |
 | Markdown view         | `ctrl+t` cycles Text → Preview → Split; click `[ Text | Preview | Split ]` | .md file open |
 | Preview scroll        | `jk` `↑↓` `pgup/pgdown` `g/G`, wheel | Preview focused (tab ⇄ editor in split) |
 | Find file             | `ctrl+p`, `/` in explorer, click `Find` | Global (fuzzy, skips node_modules etc.) |
@@ -498,6 +499,7 @@ send binding.
 
 ## 10. Changelog
 
+<<<<<<< Updated upstream
 ### v3.8 — `hittable mcp`
 - `hittable mcp [path] [--allow-production]` (`cmd/hittable/mcp.go`) serves MCP over
   stdio with the official Go SDK (`modelcontextprotocol/go-sdk` v1.9, protocol
@@ -588,6 +590,134 @@ send binding.
   variables, a summary. `--json` is NDJSON: `type: result` per request and
   `type: summary`. Exit status 0 / 1 (failed or skipped by `--bail`) / 2 (usage);
   `main` exits with an `exitCode` error's code without printing `error:`.
+=======
+### v3.8 — No model in the app (for now)
+- The AI features and model management moved to `/modellab` at the repo root while the
+  model is built. The app has no model code: `internal/llm`, `llmhost`, `codecomplete`,
+  `reqassist`, `agent` and `appconfig` are gone, as are `hittable model …`, `hittable agent`,
+  the `HITTABLE_AI*` variables, inline suggestions (`texteditor/ghost.go`, `tab`/`alt+→`),
+  `.hit` help (`alt+w` / `alt+y`), and the model rows on the welcome screen and in help.
+- The Git panel keeps its heuristic commit draft: `c` opens the type picker, then the
+  editor on `commitmsg.Generate`'s draft; `ctrl+s` commits through `Repair`, `esc` keeps
+  the draft. The streamed model draft, `ctrl+r` redraft, `gitpanel.Drafter` and the
+  prompt / grammar / echo / grounding code in `commitmsg` (`Draft`, `BuildRequest`,
+  `Pack`, `spec.go`, `Source`) are removed.
+- The download helpers the extension and Node.js installers share moved from `llmhost`
+  to `internal/download`: `Verified` (was `DownloadVerified`), `ExtractArchive`,
+  `FreeDisk`, `ProcessAlive`, `Progress`, `ErrChecksum`, `ErrUnsafeArchive`, with their tests.
+  `hithome` lost the runtime / models / run / config.json paths only the model used.
+
+### v3.7.1 — Body drafts that finish; extension hosts that exit
+- **Body drafts.**
+  - **Repeat penalty:** `llm.Request.DRY` sends llama.cpp's `dry_multiplier`, at 0.8 on body
+    drafts. A small model repeating a key or a nested object until `max_tokens` used to cut
+    the JSON off.
+  - **Rescue:** `reqassist.ParseBody` rescues a reply cut off mid-list (`closeCutOff`). It keeps
+    everything up to the last complete member or element and closes the brackets, so the user
+    gets an editable body instead of an error.
+  - **Telling them apart:** `BodyComplete` distinguishes a whole reply from a rescued one.
+    `trainds hit-accept` never trains on a rescued one, and aieval reports
+    `body · finished (not cut off)`.
+- **Commit drafts:** `ground` now counts the hunks a small change's prompt includes
+  (`spec.Shown`, set in `draft`) as shown to the model. A correct bullet naming a file or an
+  identifier from them used to be rejected as invented, and the draft fell back to the
+  heuristic.
+- **Extension host:** `host.js` exits when its stdout breaks. Before, with stdin still open (macOS
+  has no parent-death signal), logging the EPIPE wrote to stdout again and spun one core
+  forever in the uncaught-exception handler. Orphans of `TestExtensionThroughRealTerminal` did
+  this. Covered by `TestHostExitsWhenStdoutBreaks`.
+
+### v3.7 — `hittable agent`
+- `internal/agent`: a coding agent on the local model, over OpenAI tool calling
+  (`llm.Request.Tools`, `Response.ToolCalls`, `RoleTool` messages; arguments read as a
+  string or an object).
+  - **Tools:** `list_dir`, `read_file` (numbered lines, ranges), `search` (regex or literal;
+    skips .git/node_modules/secrets), `edit_file` (exact, unique `old_text`, with a diff),
+    `write_file`, `run_command` (`sh -c` in the folder, timeout, head+tail output).
+  - **Confinement:** every path is resolved inside the root, with `..`, absolute paths and
+    symlinks out refused, and `.git` never written.
+  - **Approvals:** edits, writes, commands and reading secret-looking files go through
+    `Approve`; nil denies.
+  - **History:** cut to a byte budget, oldest tool output elided first.
+  - **Small-model fallback:** `<tool_call>` JSON written as text is read back.
+  - **Limits:** a step limit (`ErrStepLimit`).
+  - The system prompt and tool names are the training format.
+- `hittable agent [PROMPT]`: a REPL (`/yes`, `/ask`, `/changed`, `/clear`, `/exit`; ctrl+c
+  stops a task) or one task, with flags `--gguf`, `--endpoint --model`, `--yes`,
+  `--max-steps`, `--ctx 16384` (`Supervisor.SetContextSize`) and `--save`. Diffs are shown
+  for approval. Without a terminal nothing is approved unless `--yes`.
+- modellab:
+  - an `agent` eval task (`evalsets/agent`, `eval.AgentCase` with file / answer / unchanged
+    / `command_ok` checks, run in throwaway folders with commands limited to
+    `eval.AgentCommands`), and `aieval validate`;
+  - gates and report rows for the agent;
+  - `trainds agent`, where the teacher solves teacher-written tasks in the real harness and
+    only passing trajectories are kept;
+  - `train.py` trains every assistant turn of a trajectory.
+  - Claude-written eval cases are marked evaluation-only and refused as training input.
+
+### v3.6.1 — hittable's own model; run it yourself
+- The Qwen2.5-Coder-3B pin is gone. `artifacts.go` pins `Pantho-Haque/hittable-0.8b-GGUF` /
+  `hittable-0.8b-q4_k_m.gguf` (Qwen3.5-0.8B fine-tune, Apache-2.0), with `ModelRevision`,
+  `ModelDownloadBytes` and `ModelSHA256` left empty until `modellab/finetune/publish.sh`
+  uploads it and `go run ./modellab/cmd/pin` writes them from the Hugging Face API (it
+  refuses a private or gated repo).
+- `llmhost.ModelPublished()` gates the download. Unpublished, `Preview` shows `not published
+  yet` and counts no model bytes; `Install` fetches the runtime alone (`installer.noModel`);
+  `model enable` explains how to run a file instead. The stale-pin cleanup removes the old
+  GGUF on the next install. `TestArtifactTableIsWellFormed` accepts either a fully empty or
+  a fully pinned model, never half of each.
+- `hittable model test | ask | serve`, with `--gguf FILE`. They fall back to
+  `HITTABLE_AI_GGUF`, then the installed published model.
+  - `test` runs the app's own commit / completion / body / explain prompts once each, and
+    reports times and resident memory. The commit check uses the staged changes, or a
+    built-in sample repository.
+  - `serve` keeps a private server on 127.0.0.1:8090 (`llmhost.NewPrivateOn`, a fixed-port
+    private server) and prints curl lines.
+- `ModelRAMBytes` is an estimate (1.1 GB) until the published file is measured; `pin --ram`
+  records it.
+
+### v3.6 — modellab, and the model's three jobs
+- **`shellapp/modellab/`** holds the replacement of the local model: the plan, a dated
+  `JOURNAL.md`, `models.json` (candidates pinned to a Hugging Face commit + SHA-256),
+  eval sets, saved results, `cmd/aieval` (tests any GGUF the way the app runs it:
+  `run`, `compare` with ship gates, `try commit|fim|body|explain`, `build`),
+  `cmd/trainds` (the training set in the app's exact prompt formats; labels kept only
+  when the app's own checks accept them) and `finetune/` (teacher labels via vLLM,
+  Unsloth bf16 LoRA on Qwen3.5-0.8B, merge, GGUF export). Nothing in it ships.
+  The goal is one Apache-2.0 0.8B GGUF (~0.53 GB) for every job; the pinned
+  Qwen2.5-Coder-3B is under the Qwen Research licence.
+- `HITTABLE_AI_GGUF` runs a candidate GGUF in the real app (`model status` shows it;
+  installs still fetch the pinned file). `llmhost.NewPrivate` starts a server that is
+  never shared; private servers (and the install smoke test, which used to) no longer
+  write the shared run file, so another window can no longer adopt a server about to
+  be stopped. An install now removes runtimes and GGUFs that are no longer pinned.
+- `internal/llm`: an `/infill` route (`InputPrefix` / `InputSuffix` / `InputExtra`,
+  `cache_prompt`), `NoThinking` (`chat_template_kwargs.enable_thinking=false`), and
+  `Config.Model` stamped on requests that name none.
+- Config keys that were documented but ignored now work: `ai.model` (sent only to a
+  configured endpoint; the default is now empty), `maxPromptBytes`, `idleMinutes`,
+  `temperature`. New: `ai.completion`, `ai.assist` (+ `HITTABLE_AI_COMPLETION`,
+  `HITTABLE_AI_ASSIST`), both off until a model passes its gate.
+- Commit drafts: the repository's commitlint config is read, not run
+  (`commitmsg.LoadRules`: `type-enum`, `scope-enum`, `header-max-length`, from
+  `commitlint.config.*`, `.commitlintrc*` or package.json, stopping at the repo root);
+  a scope outside `scope-enum` is rejected and dropped by `Repair`. Five recent
+  subjects are shown as style examples (`Digest.Recent`). Thinking is off. A streamed
+  draft that is rejected now gets the same one re-ask as `Draft`, rather than going
+  straight to the heuristic.
+- **Inline suggestions** (`texteditor/ghost.go`, `screens/ai_assist.go`): 300 ms after
+  typing stops with only closing punctuation after the cursor, the screen sends
+  `codecomplete.Request` off the UI goroutine; the answer shows dimmed at the cursor
+  only if the buffer revision and cursor still match. `tab` accepts as one undo step,
+  `alt+→` one word, `esc` dismisses (`PromptOpen` covers it, so esc never closes the
+  file), any other key drops it. Secret-looking files are never sent.
+- **.hit help** (`internal/reqassist`): `alt+w` asks for one line and drafts the body
+  as JSON (`response_format: json_object`, `<<KEY>>` placeholders from env key names
+  only), applied as one undo step; `alt+y` explains the response in the palette.
+  Credential headers are redacted; a secrets canary test proves no value leaks. esc on
+  the spinner drops the answer.
+>>>>>>> Stashed changes
 
 ### v3.5.7 — Precise scrolling
 - Scrolling overshot: Bubble Tea v1 builds a frame after every message, and a

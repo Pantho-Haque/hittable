@@ -1,0 +1,25 @@
+{
+  "model": "qwen3.5-0.8b-base-commit",
+  "endpoint": "http://127.0.0.1:8090",
+  "when": "2026-11-05T05:38:23.115537+06:00",
+  "host": "darwin/arm64",
+  "sets": [
+    "evalsets/commit/chronicle.jsonl",
+    "evalsets/commit/local.jsonl"
+  ],
+  "commit": {
+    "n": 322,
+    "modelRate": 0.4254658385093168,
+    "repairedRate": 0.2608695652173913,
+    "fallbackRate": 0.3136645962732919,
+    "validRate": 0.9968944099378882,
+    "scopeMatch": 0.2,
+    "subjectF1": 0.1150675770961347,
+    "bodyRate": 0.6863354037267081,
+    "typeMatch": 0.40594059405940597,
+    "scopedN": 10,
+    "typedN": 101,
+    "p50ms": 1773,
+    "p95ms": 3209
+  }
+}

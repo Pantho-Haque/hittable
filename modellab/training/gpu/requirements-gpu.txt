@@ -1,0 +1,5 @@
+# GPU box (CUDA). Unsloth pulls torch, transformers, peft, trl, accelerate.
+unsloth
+datasets
+# teacher: any OpenAI-compatible server; vLLM is the intended one
+vllm

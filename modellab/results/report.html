@@ -1,0 +1,1485 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>hittable Model Lab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column with a sticky step index; each step is a lab-notebook entry
+   (what happened, the evidence, the number). Charts sit inside the column, drawn to scale. */
+:root {
+  --bg: #f3f6f6;
+  --surface: #ffffff;
+  --surface-2: #e8eeee;
+  --fg: #0e1a1d;
+  --fg-2: #3b4b50;
+  --muted: #5f7075;
+  --line: #d3dcdd;
+  --accent: #00776a;
+  --accent-soft: #d5efeb;
+  --base: #2a78d6;
+  --v1: #1baf7a;
+  --v2: #6250d6;
+  --good: #1a7f37;
+  --warn: #9a5800;
+  --bad: #b8322a;
+  --bad-soft: #f8e1df;
+  --code-bg: #0f1b1e;
+  --code-fg: #d6e4e6;
+  --f-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Atkinson Hyperlegible", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --step--1: 0.84rem;
+  --step-0: 1rem;
+  --step-1: 1.2rem;
+  --step-2: 1.55rem;
+  --step-3: 2.1rem;
+  --step-4: clamp(2.3rem, 5.2vw, 3.6rem);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1315; --surface: #121c1f; --surface-2: #192529; --fg: #e5eeef; --fg-2: #b4c3c6;
+    --muted: #869a9e; --line: #263538; --accent: #34d3bd; --accent-soft: #11322e;
+    --base: #3987e5; --v1: #199e70; --v2: #9085e9; --good: #4cc46f; --warn: #e3a13b; --bad: #f07068; --bad-soft: #3a1916;
+    --code-bg: #081012; --code-fg: #d6e4e6; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1315; --surface: #121c1f; --surface-2: #192529; --fg: #e5eeef; --fg-2: #b4c3c6;
+  --muted: #869a9e; --line: #263538; --accent: #34d3bd; --accent-soft: #11322e;
+  --base: #3987e5; --v1: #199e70; --v2: #9085e9; --good: #4cc46f; --warn: #e3a13b; --bad: #f07068; --bad-soft: #3a1916;
+  --code-bg: #081012; --code-fg: #d6e4e6; color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font: 400 var(--step-0)/1.6 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1040px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; line-height: 1.12; margin: 0; }
+h1 { font-size: var(--step-4); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: var(--step-3); font-weight: 700; letter-spacing: -0.01em; }
+h3 { font-size: var(--step-1); font-weight: 700; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); }
+code, .mono { font-family: var(--f-mono); font-size: 0.88em; }
+code { background: var(--surface-2); padding: 0.08em 0.36em; border-radius: 4px; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.eyebrow { font: 600 var(--step--1)/1.2 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: var(--step--1); }
+
+/* top index */
+.index {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding: 8px max(16px, env(safe-area-inset-left, 0px));
+}
+.index ol { list-style: none; display: flex; gap: 6px; margin: 0 auto; padding: 0; max-width: 1040px; overflow-x: auto; scrollbar-width: none; }
+.index a { display: block; white-space: nowrap; text-decoration: none; color: var(--fg-2); font: 600 var(--step--1)/1 var(--f-mono); padding: 7px 10px; border-radius: 999px; }
+.index a:hover, .index a.on { background: var(--accent-soft); color: var(--accent); }
+
+/* hero */
+.hero { display: grid; gap: 22px; padding-block: 48px 28px; }
+.hero .lede { font-size: var(--step-1); color: var(--fg-2); max-width: 62ch; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 760px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 12px; display: grid; gap: 4px; min-width: 0; }
+.tile .k { font: 600 var(--step--1)/1.3 var(--f-mono); color: var(--muted); }
+.tile .v { font: 800 var(--step-2)/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.tile .v .from { color: var(--muted); font-weight: 500; font-size: 0.7em; }
+.tile .d { font-size: var(--step--1); color: var(--fg-2); }
+
+/* pipeline */
+.pipe { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; overflow-x: auto; }
+.pipe svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.pipe .node rect { fill: var(--surface-2); stroke: var(--line); }
+.pipe .node.hot rect { fill: var(--accent-soft); stroke: var(--accent); }
+.pipe text { fill: var(--fg); font: 600 12px var(--f-mono); }
+.pipe .sub { fill: var(--muted); font: 400 10.5px var(--f-mono); }
+.pipe .wire { stroke: var(--line); stroke-width: 2; fill: none; }
+.pipe .packet { fill: var(--accent); }
+
+/* sections */
+section.step { display: grid; gap: 18px; padding-block: 44px; border-top: 1px solid var(--line); scroll-margin-top: 64px; }
+.step-head { display: grid; gap: 8px; }
+.step-head .num { font: 700 var(--step--1)/1 var(--f-mono); color: var(--muted); }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 10px; min-width: 0; align-content: start; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: var(--step--1); }
+.facts dt { color: var(--muted); font-family: var(--f-mono); }
+.facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; }
+ul.plain li { max-width: 66ch; }
+
+/* tables */
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 var(--step--1)/1.3 var(--f-mono); color: var(--muted); background: var(--surface-2); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.up { color: var(--good); font-weight: 700; }
+.down { color: var(--bad); font-weight: 700; }
+.flat { color: var(--muted); }
+
+/* incident list */
+.incidents { display: grid; gap: 12px; }
+.incident { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+@media (max-width: 620px) { .incident { grid-template-columns: minmax(0, 1fr); } }
+.incident .tag { font: 700 var(--step--1)/1.2 var(--f-mono); color: var(--bad); }
+.incident .tag.fixed { color: var(--good); }
+.incident .body { display: grid; gap: 6px; min-width: 0; }
+.incident .row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; font-size: var(--step--1); }
+.incident .row b { font: 600 var(--step--1)/1.6 var(--f-mono); color: var(--muted); }
+
+pre.term { margin: 0; background: var(--code-bg); color: var(--code-fg); font: 400 12.5px/1.55 var(--f-mono); padding: 12px 14px; border-radius: 8px; overflow-x: auto; white-space: pre; }
+pre.term .c { color: #7f9aa0; }
+pre.term .ok { color: #5fe0b8; }
+pre.term .er { color: #ff8f86; }
+
+/* architecture strip */
+.arch { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 3px; }
+.arch span { height: 34px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); position: relative; }
+.arch span.full { background: var(--accent); border-color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: var(--step--1); color: var(--fg-2); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; border: 1px solid var(--line); }
+
+/* chart shells */
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px; min-width: 0; position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .ttl { font: 700 var(--step-0)/1.3 var(--f-display); }
+.chart .axis text, .chart text.lbl { fill: var(--muted); font: 400 11px var(--f-mono); }
+.chart .grid line { stroke: var(--line); stroke-width: 1; }
+.chart .val { fill: var(--fg); font: 600 11px var(--f-mono); }
+.tip { position: absolute; pointer-events: none; background: var(--fg); color: var(--bg); font: 400 12px/1.45 var(--f-mono); padding: 7px 9px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); opacity: 0; transition: opacity .12s; z-index: 3; }
+.tip.show { opacity: 1; }
+.key { display: flex; gap: 16px; flex-wrap: wrap; font-size: var(--step--1); color: var(--fg-2); }
+.key .sw { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.key .sw.hollow { background: var(--surface) !important; border: 2px solid var(--base); }
+
+/* chunk demo */
+.demo { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 18px; align-items: start; }
+@media (max-width: 760px) { .demo { grid-template-columns: minmax(0, 1fr); } }
+.tokens { display: grid; grid-template-columns: repeat(32, minmax(0, 1fr)); gap: 2px; }
+.tokens i { aspect-ratio: 1; border-radius: 2px; background: var(--surface-2); transition: background .15s; }
+.tokens i.on { background: var(--accent); }
+.tokens i.chunk-edge { box-shadow: inset 2px 0 0 var(--muted); }
+.meter { display: grid; gap: 8px; }
+.meter .bar { position: relative; height: 220px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); overflow: hidden; }
+.meter .fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--base); transition: height .1s linear; }
+.meter .fill.over { background: var(--bad); }
+.meter .limit { position: absolute; left: 0; right: 0; border-top: 2px dashed var(--fg); }
+.meter .limit span { position: absolute; right: 6px; top: -20px; font: 600 11px var(--f-mono); color: var(--fg); background: var(--surface-2); padding: 0 4px; }
+.meter .read { font: 700 var(--step-2)/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button { font: 600 var(--step--1)/1 var(--f-mono); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.status { font: 600 var(--step--1)/1.4 var(--f-mono); color: var(--fg-2); min-height: 1.4em; }
+.status.bad { color: var(--bad); }
+
+/* funnel */
+.funnel { display: grid; gap: 8px; }
+.frow { display: grid; grid-template-columns: 200px minmax(0, 1fr) 62px; gap: 12px; align-items: center; font-size: var(--step--1); }
+@media (max-width: 620px) { .frow { grid-template-columns: 120px minmax(0, 1fr) 50px; } }
+.frow .lab { color: var(--fg-2); }
+.frow .track { height: 20px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.frow .fbar { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.frow .fbar.alt { background: var(--base); }
+.frow .cnt { font: 700 var(--step--1)/1 var(--f-mono); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* loop diagram */
+.loop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+@media (max-width: 760px) { .loop { grid-template-columns: minmax(0, 1fr); } }
+.loop div { background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: var(--step--1); display: grid; gap: 4px; align-content: start; position: relative; }
+.loop div b { font-family: var(--f-mono); font-size: 0.95em; }
+.loop div.lit { border-color: var(--accent); background: var(--accent-soft); }
+@media (prefers-reduced-motion: no-preference) { .loop div { transition: background .3s, border-color .3s; } }
+
+.verdict { display: grid; gap: 8px; border-radius: 10px; padding: 16px; border: 1px solid var(--line); background: var(--surface); }
+.pill { display: inline-block; font: 700 11px/1 var(--f-mono); padding: 5px 8px; border-radius: 999px; letter-spacing: .04em; }
+.pill.pass { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.pill.fail { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.pill.na { background: var(--surface-2); color: var(--muted); }
+
+/* story stepper */
+.story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .story { grid-template-columns: minmax(0, 1fr); } }
+.story div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.story div p { font-size: var(--step--1); color: var(--fg-2); }
+.story div code { justify-self: start; font-size: 11px; }
+.story .sn { font: 800 var(--step-2)/1 var(--f-display); color: var(--muted); }
+.story div.lit { border-color: var(--v2); background: color-mix(in srgb, var(--v2) 10%, var(--surface)); }
+.story div.lit .sn { color: var(--v2); }
+@media (prefers-reduced-motion: no-preference) { .story div { transition: background .3s, border-color .3s; } }
+/* verdict mix bar */
+.stack { display: flex; gap: 2px; height: 22px; border-radius: 4px; overflow: hidden; }
+.stack span { display: block; height: 100%; }
+/* words */
+.words { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .words { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .words { grid-template-columns: minmax(0, 1fr); } }
+.words div { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.words b { font-family: var(--f-display); font-size: var(--step-0); }
+.words p { font-size: var(--step--1); color: var(--fg-2); }
+/* how it learns */
+.learn { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 900px) { .learn { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .learn { grid-template-columns: minmax(0, 1fr); } }
+.lpanel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.lpanel .lk { font: 700 var(--step--1)/1.2 var(--f-mono); color: var(--muted); }
+.lpanel.lit { border-color: var(--v2); box-shadow: 0 0 0 1px var(--v2) inset; }
+.lpanel.lit .lk { color: var(--v2); }
+.lpanel pre.term { font-size: 11.5px; white-space: pre-wrap; }
+@media (prefers-reduced-motion: no-preference) { .lpanel { transition: border-color .3s, box-shadow .3s; } }
+.guess { display: flex; flex-wrap: wrap; gap: 4px; font: 500 12px/1.2 var(--f-mono); min-height: 3em; align-content: flex-start; }
+.tok { display: inline-grid; gap: 3px; padding: 3px 5px 4px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--line); }
+.tok.bad { border-color: var(--bad); color: var(--bad); }
+.tok.ok { border-color: var(--good); }
+.tok i { display: block; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.tok i b { display: block; height: 100%; background: var(--v2); }
+.lossline { font: 600 var(--step--1)/1 var(--f-mono); color: var(--fg-2); }
+.lossline span { font: 800 var(--step-1)/1 var(--f-display); color: var(--fg); }
+.layer { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
+.layer i { aspect-ratio: 1; border-radius: 2px; background: var(--v2); opacity: .25; }
+@media (prefers-reduced-motion: no-preference) { .layer i { transition: opacity .5s; } }
+footer { padding-block: 40px 60px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--step--1); display: grid; gap: 6px; }
+</style>
+</head>
+<body>
+<nav class="index" aria-label="Steps">
+  <ol id="idx">
+    <li><a href="#story">Start here</a></li>
+    <li><a href="#words">Words</a></li>
+    <li><a href="#learn">How it learns</a></li>
+    <li><a href="#files">Folder</a></li>
+    <li><a href="#v2">Results</a></li>
+    <li><a href="#start">0 · Model</a></li>
+    <li><a href="#jobs">1 · Jobs</a></li>
+    <li><a href="#harness">2 · Agent</a></li>
+    <li><a href="#measure">3 · Exams</a></li>
+    <li><a href="#baseline">4 · Baseline</a></li>
+    <li><a href="#data">5 · Examples</a></li>
+    <li><a href="#memory">6 · Memory</a></li>
+    <li><a href="#train">7 · Training</a></li>
+    <li><a href="#export">8 · Packaging</a></li>
+    <li><a href="#results">9 · v1</a></li>
+    <li><a href="#improve">10 · Fixes</a></li>
+    <li><a href="#teach">11 · v2 data</a></li>
+    <li><a href="#next">Try it</a></li>
+  </ol>
+</nav>
+<main class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">modellab · 4–5 November 2026 · Apple M2, 16 GB</div>
+  <h1>Teaching a small model hittable&#8217;s four jobs</h1>
+  <p class="lede">We took a small free model, Qwen3.5&#8209;0.8B, and taught it to write commit messages, finish lines of code, draft
+    request bodies and explain responses, in two rounds: v1 and v2. This page explains how, for someone who has never trained a
+    model: start with the six steps and the words, watch one example being learned, then see the results and the full record.
+    The tiles compare the untouched base model with v2 on all 728 exam cases.</p>
+  <div class="tiles" id="tiles"></div>
+  <div class="pipe" aria-label="Pipeline from the downloaded model to the scored fine-tune">
+    <svg id="pipe" viewBox="0 0 980 150" role="img" aria-labelledby="pipeT"><title id="pipeT">From the base model to a scored version: base model, its weights, examples, practice, merge, model file, exams</title></svg>
+  </div>
+</header>
+
+<!-- the short story -->
+<section class="step" id="story">
+  <div class="step-head"><div class="num">THE SHORT STORY</div><h2>What we did, in six steps</h2>
+    <p>Your app needs a small AI on the user's own laptop for four jobs: commit messages, finishing the line of code
+      you're typing, drafting a request body in a <code>.hit</code> file, and explaining a response. We took a tiny free
+      model and taught it those jobs. Press play to walk through it; the rest of this page is the detail behind each step.</p></div>
+  <div class="story" id="storySteps">
+    <div><span class="sn">1</span><b>Download a small model</b><p>Qwen3.5-0.8B: 0.5 GB, free licence. It knows a bit of everything and none of your jobs.</p><code>./lab setup</code></div>
+    <div><span class="sn">2</span><b>Write the exams first</b><p>728 test cases. A tool asks the model each one exactly as the app would, and grades the answer.</p><code>./lab exam</code></div>
+    <div><span class="sn">3</span><b>Make teaching examples</b><p>"Question → right answer" pairs, built with the app's own prompt code. The app's checks throw out bad ones.</p><code>./lab examples</code></div>
+    <div><span class="sn">4</span><b>Let it practise</b><p>The model answers each example, compares with the right answer, and adjusts a thin extra layer (1.4% of it).</p><code>./lab train</code></div>
+    <div><span class="sn">5</span><b>Package it for the app</b><p>Merge the layer in, compress to a 505 MiB <code>.gguf</code> file, save under a new version name.</p><code>./lab package</code></div>
+    <div><span class="sn">6</span><b>Take the exams again</b><p>Same 728 cases, same settings. The scores say whether it really improved, and where it didn't.</p><code>./lab exam</code></div>
+  </div>
+  <div class="controls"><button id="storyPlay" aria-pressed="false">▶ play the steps</button><span class="status" id="storyStatus"></span></div>
+  <div class="cols">
+    <div class="card">
+      <h3>Round one: v1</h3>
+      <p class="small">Trained on 3,200 real code snippets and 395 commit messages the model drafted itself. Commits and code
+        completion improved a lot. The two <code>.hit</code> jobs had no examples, and got worse.</p>
+    </div>
+    <div class="card">
+      <h3>Round two: v2</h3>
+      <p class="small">Cheap app fixes first, then better examples: Claude wrote 286 <code>.hit</code> examples and reviewed all 395
+        commit examples (367 needed fixing), and the review found a bug in the app's own commit check. v2 continued
+        training from v1 on that data.</p>
+    </div>
+  </div>
+</section>
+
+<!-- words -->
+<section class="step" id="words">
+  <div class="step-head"><div class="num">WORDS YOU'LL MEET</div><h2>Ten words, in plain terms</h2>
+    <p>The rest of this page uses these. Every other term is in <code>modellab/GLOSSARY.md</code>.</p></div>
+  <div class="words">
+    <div><b>Model</b><p>A huge list of numbers (ours: 750 million) that turns text in into text out, one word at a time.</p></div>
+    <div><b>Base model</b><p>A model as its makers released it. Ours is Qwen3.5-0.8B: free licence, knows a bit of everything.</p></div>
+    <div><b>Version</b><p>The base after we taught it: v1, v2. Each is kept; none is ever overwritten.</p></div>
+    <div><b>Exam</b><p>Test cases with what a right answer must contain. Never shown to the model while it learns.</p></div>
+    <div><b>Example</b><p>One question with its right answer, exactly as the app would ask it. Thousands of these are the lessons.</p></div>
+    <div><b>Teacher</b><p>Whoever writes the right answers: real code, an open model, or Claude.</p></div>
+    <div><b>Training</b><p>Showing the model the examples so it adjusts itself toward the right answers.</p></div>
+    <div><b>The thin layer (LoRA)</b><p>Instead of changing all 750 million numbers, we add a small layer (1.4%) beside them and train only that.</p></div>
+    <div><b>Loss</b><p>How wrong the model's guess was. It falls as the model learns.</p></div>
+    <div><b>.gguf file</b><p>The whole model in one file that llama.cpp can run on a laptop, compressed to 4 bits: 505 MB.</p></div>
+  </div>
+</section>
+
+<!-- how it learns -->
+<section class="step" id="learn">
+  <div class="step-head"><div class="num">HOW IT LEARNS</div><h2>What happens to one example</h2>
+    <p>Training repeats four moves thousands of times. Play it with one real exam question: drafting a request body. The two answers
+      are the ones the base model and v2 really gave to this exact question, and the two loss values are the real averages at the
+      start of v1 and the end of v2. The confidence bars under each word are an illustration.</p></div>
+  <div class="learn">
+    <div class="lpanel" id="lp1"><div class="lk">1 · the question</div>
+      <pre class="term">Request: POST &lt;&lt;BASE_URL&gt;&gt;/customers
+Environment keys: BASE_URL, AUTH_TOKEN
+Body to write: create a customer with
+first name, last name and phone number</pre></div>
+    <div class="lpanel" id="lp2"><div class="lk">2 · the model guesses, word by word</div>
+      <div class="guess" id="guess"></div></div>
+    <div class="lpanel" id="lp3"><div class="lk">3 · compare with the right answer</div>
+      <div class="guess" id="truth"></div><div class="lossline">loss <span id="lossv">–</span></div></div>
+    <div class="lpanel" id="lp4"><div class="lk">4 · nudge the thin layer</div>
+      <div class="layer" id="layer" aria-label="the thin layer's numbers, shifting a little"></div>
+      <p class="small muted">Only these numbers change. The model's own 750 million stay as they were.</p></div>
+  </div>
+  <div class="controls"><button id="learnPlay" aria-pressed="false">▶ play one example</button><button id="learnRound">↻ after training</button><span class="status" id="learnStatus"></span></div>
+  <div class="chart">
+    <div class="ttl">Then again, thousands of times: the real loss while training v1 and v2</div>
+    <div class="key"><span><i class="sw" style="background:var(--v1)"></i>v1 (3,113 examples, from the base)</span><span><i class="sw" style="background:var(--v2)"></i>v2 (1,766 examples, from v1)</span></div>
+    <svg id="bothLoss" viewBox="0 0 720 220" role="img" aria-label="Training loss of v1 then v2, falling from 2.4 to about 0.6"></svg>
+    <p class="small muted">Each point is the average over 50 examples. The line falls as the model gets the answers right more often. It never reaches
+      zero, and that is fine: there is more than one good way to word a commit message.</p>
+  </div>
+</section>
+
+<!-- the folder -->
+<section class="step" id="files">
+  <div class="step-head"><div class="num">THE FOLDER</div><h2>Where everything is, and the command for each step</h2>
+    <p>Everything lives in <code>modellab/</code> at the top of the repository: code, data, the program that runs models, and every
+      model file. The hittable app has no model code at all until the model is ready; its AI pieces wait in
+      <code>modellab/app-integration/</code>. One command, <code>./lab</code>, runs every step.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Step</th><th>Command</th><th>Folder</th><th>What is in it</th></tr></thead>
+    <tbody>
+      <tr><td>1 · get the model</td><td><code>./lab setup</code></td><td><code>models/</code> <code>runtime/</code> <code>data/base-model/</code></td><td>the base model (a file to run, and its original weights to train), and llama.cpp's server program</td></tr>
+      <tr><td>2 · exams</td><td><code>./lab exam NAME</code></td><td><code>exams/</code> <code>scoring/</code></td><td>728 test cases in four jobs; <code>exam.sh</code> starts one model alone, gives it every case, saves the score</td></tr>
+      <tr><td>3 · examples</td><td><code>./lab examples code|v2|teacher</code></td><td><code>teaching/</code></td><td>who writes the right answers and how they are checked; <code>claude-written/</code> holds v2's</td></tr>
+      <tr><td>4 · practise</td><td><code>./lab train NAME --data DIR</code></td><td><code>training/</code> → <code>runs/NAME/</code></td><td><code>train.py</code> (each stage explained at its top) and <code>memory_fix.py</code>; <code>gpu/</code> for a rented GPU</td></tr>
+      <tr><td>5 · package</td><td><code>./lab package NAME</code></td><td><code>packaging/</code> → <code>models/</code></td><td>merge the layer in, convert to <code>.gguf</code>, compress to 4 bits; the model card; publishing</td></tr>
+      <tr><td>6 · exams again</td><td><code>./lab exam NAME</code> · <code>./lab compare A B</code></td><td><code>results/</code></td><td>every score, speed test and this page</td></tr>
+    </tbody>
+  </table></div>
+  <pre class="term" aria-label="The modellab folder"><span class="c">modellab/</span>
+├── <span class="ok">lab</span>             one command for every step           (./lab help)
+├── README.md       start here       GLOSSARY.md  every word        JOURNAL.md  the diary
+├── exams/          test cases, one folder per job  (never used for training)
+├── teaching/       making examples                  └ claude-written/  v2's examples
+├── training/       the practice (train.py, memory_fix.py)  └ gpu/  rented-GPU route
+├── packaging/      merge → .gguf → compress · MODEL_CARD.md · publish.sh
+├── scoring/        exam.sh · speed_test.py
+├── models/         every model file: the base and each version
+├── results/        scores · speed tests · report.html (this page)
+├── cmd/ internal/  the Go code the steps run (each has a README)
+├── app-integration/  the app's AI pieces, for when we connect the model
+└── <span class="c">made by the steps, not in git:</span> data/  runs/  runtime/  tools/  logs/</pre>
+  <p class="small muted">How one example travels: <code>teaching/</code> builds it with the app's own prompt code → the app's checks keep or drop it →
+    <code>data/examples-v2/</code> → <code>training/train.py</code> → <code>runs/NAME/</code> → <code>packaging/package.sh</code> →
+    <code>models/NAME-q4_k_m.gguf</code> → <code>scoring/exam.sh</code> → <code>results/</code>.</p>
+</section>
+
+<!-- 12 -->
+<section class="step" id="v2">
+  <div class="step-head"><div class="num">WHERE IT STANDS</div><h2>v2 against v1 and the base</h2>
+    <p>All three on all 728 cases, one at a time, the app's settings, with every app fix in place (body rescue, the commit-check
+      fix), so the difference is the model. How we got here is the full record below.</p></div>
+  <div class="verdict" id="verdict2"></div>
+  <div class="chart">
+    <div class="ttl">Quality on the full exams (higher is better unless marked)</div>
+    <div class="key"><span><i class="sw hollow"></i>base</span><span><i class="sw" style="background:var(--v1)"></i>v1</span><span><i class="sw" style="background:var(--v2)"></i>v2</span></div>
+    <svg id="q3Chart" viewBox="0 0 720 600" role="img" aria-label="Base, v1 and v2 on each score"></svg>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Job</th><th>Score</th><th class="n">base</th><th class="n">v1</th><th class="n">v2</th><th class="n">v2 vs v1</th></tr></thead>
+    <tbody id="q3Table"></tbody>
+  </table></div>
+  <div class="card">
+    <h3>Efficiency</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Measure</th><th class="n">base</th><th class="n">v1</th><th class="n">v2</th></tr></thead>
+      <tbody id="eff3Table"></tbody>
+    </table></div>
+    <p class="small muted">Same architecture, same 4-bit format: the cost doesn't change between versions. Differences up to ~10% come and go between runs.</p>
+  </div>
+</section>
+
+<!-- the record -->
+<section class="step" id="record">
+  <div class="step-head"><div class="num">THE FULL RECORD</div><h2>Everything that happened, step by step</h2>
+    <p>From here on, every step as it happened: what we were trying to do, what went wrong, how each problem was proven
+      fixed, and the numbers. Steps 0 to 9 are round one (v1); steps 10 and 11 are round two (v2). Folder and command names
+      are today's (see "The folder" above); the dated journal, <code>modellab/JOURNAL.md</code>, has the rest.</p></div>
+</section>
+
+<!-- 0 -->
+<section class="step" id="start">
+  <div class="step-head"><div class="num">STEP 0</div><h2>The model you downloaded</h2>
+    <p>The app used to ship Qwen2.5-Coder-3B, a 2.10 GB download that took about 3.2 GB of memory, under a research-only
+      licence, and used only for commit messages. The plan replaced it with one small Apache-2.0 model for every job.
+      You downloaded that model's base file; nothing in it was changed.</p></div>
+  <div class="cols">
+    <div class="card">
+      <h3>The file</h3>
+      <dl class="facts">
+        <dt>saved as</dt><dd><code>modellab/models/qwen3.5-0.8b.gguf</code></dd>
+        <dt>from</dt><dd>unsloth/Qwen3.5-0.8B-GGUF @ 6ab46149, <code>Qwen3.5-0.8B-Q4_K_M.gguf</code></dd>
+        <dt>size</dt><dd>532,517,120 bytes (508 MiB)</dd>
+        <dt>sha256</dt><dd class="mono">bd258782e35f7f45…a06121dc517</dd>
+        <dt>quantisation</dt><dd>Q4_K_M (about 4.5 bits per weight)</dd>
+        <dt>licence</dt><dd>Apache-2.0</dd>
+        <dt>runs on</dt><dd>llama.cpp <code>llama-server</code> b11120, the app's pinned runtime</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h3>Also needed for training</h3>
+      <p class="small">A GGUF file can be run but not trained. Training used the same model's original weights.</p>
+      <dl class="facts">
+        <dt>weights</dt><dd>Qwen/Qwen3.5-0.8B @ 2fc06364, bf16 safetensors, 1.6 GB, in <code>data/base-model</code></dd>
+        <dt>parameters</dt><dd>752 million (counted by MLX, embeddings included)</dd>
+        <dt>vocabulary</dt><dd>248,320 tokens, with fill-in-the-middle tokens built in</dd>
+        <dt>width</dt><dd>1,024 hidden, 3,584 feed-forward</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="card">
+    <h3>24 layers, two kinds</h3>
+    <div class="arch" id="arch" aria-label="24 layers: three linear-attention layers then one full-attention layer, six times"></div>
+    <div class="legend"><span><i style="background:var(--surface-2)"></i>linear attention (Gated DeltaNet) · 18 layers</span><span><i style="background:var(--accent);border-color:var(--accent)"></i>full attention · 6 layers</span></div>
+    <p class="small muted">Three out of every four layers carry a running memory instead of attending to every earlier token.
+      That makes the model fast at inference. It is also the reason training first ran out of memory (step 6).</p>
+  </div>
+</section>
+
+<!-- 1 -->
+<section class="step" id="jobs">
+  <div class="step-head"><div class="num">STEP 1</div><h2>Four jobs, one model</h2>
+    <p>You asked for a minimal footprint: one small model, no second model and no adapters to load at runtime.
+      Every AI feature in the app goes to the same file through one local server.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Job</th><th>Where you see it</th><th>How the app asks</th><th>What counts as good</th></tr></thead>
+    <tbody>
+      <tr><td><b>Commit messages</b></td><td>Git panel, <code>c</code></td><td>chat, thinking off</td><td>a message the app accepts without repairing it, grounded in the staged diff</td></tr>
+      <tr><td><b>Inline completion</b></td><td>any editor, 300 ms after typing stops</td><td><code>/infill</code> (fill in the middle)</td><td>the first line the author really wrote; code that still parses</td></tr>
+      <tr><td><b><code>.hit</code> help</b></td><td>Runner, <code>alt+w</code> body · <code>alt+y</code> explain</td><td>chat, JSON mode for bodies</td><td>valid JSON with the right keys and <code>&lt;&lt;KEY&gt;&gt;</code> placeholders kept; explanations that name what matters</td></tr>
+      <tr><td><b>Coding agent</b></td><td><code>hittable agent</code> in the terminal</td><td>chat with tool calls</td><td>the task done in a throwaway folder, checked by file and answer tests</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- 2 -->
+<section class="step" id="harness">
+  <div class="step-head"><div class="num">STEP 2</div><h2>A harness the model can drive</h2>
+    <p><code>hittable agent</code> gives the local model the same kind of loop a coding assistant uses: it reads,
+      searches, edits and runs commands inside one folder, and asks you before anything changes.</p></div>
+  <div class="cols">
+    <div class="card">
+      <h3>Tools</h3>
+      <dl class="facts">
+        <dt>list_dir</dt><dd>folder contents</dd>
+        <dt>read_file</dt><dd>numbered lines, or a range</dd>
+        <dt>search</dt><dd>regex or literal; skips .git, node_modules and secret-looking files</dd>
+        <dt>edit_file</dt><dd>replaces one exact, unique piece of text and shows the diff</dd>
+        <dt>write_file</dt><dd>creates or replaces a file</dd>
+        <dt>run_command</dt><dd><code>sh -c</code> in the folder, with a time limit</dd>
+      </dl>
+      <p class="small muted">Every path stays inside the folder (no <code>..</code>, no absolute paths, no symlinks out, <code>.git</code> never written).
+        Edits, writes and commands need your approval. At most 24 tool calls per task; history is cut to 40 KB, oldest tool output first.</p>
+    </div>
+    <div class="card">
+      <h3>First real run, on the base model</h3>
+      <p class="small">A read-only task in a small folder with a subtraction bug. The model listed the folder, read both files, and named the bug:
+        the function computed <code>a + b</code> where it should compute <code>a - b</code>.</p>
+      <pre class="term"><span class="c">list_dir → read_file → read_file → answer</span>
+<span class="ok">3 tool calls · 7.4 s · bug found · nothing changed</span></pre>
+      <p class="small">Native tool calling works through llama-server's <code>--jinja</code> mode. A small-model fallback also
+        reads tool calls the model writes as plain text.</p>
+      <p class="small muted">Scoring the agent on its 60 edit-and-command tasks was not run here: Claude Code's safety check
+        refuses to auto-approve shell commands a model chooses. You can run it yourself (step 10).</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="step" id="measure">
+  <div class="step-head"><div class="num">STEP 3</div><h2>How a model is tested</h2>
+    <p>The exam tool (<code>cmd/exam</code>, run by <code>./lab exam</code>) sends each test case through the app's own prompt code to a running model and scores the answer
+      with the app's own checks, so a score means what a user would get. Each run takes 60 cases per job, spread evenly
+      across every file of that job.</p></div>
+  <div class="tbl"><table>
+    <thead><tr><th>Job</th><th class="n">Cases</th><th>Where they come from</th><th>Main scores</th></tr></thead>
+    <tbody>
+      <tr><td>Commit</td><td class="n">322</td><td>246 real commits from CommitChronicle's test split (permissive licences, replayed into temporary repos) + 76 from this repository</td><td>as written · fallback · subject F1 · type and scope match</td></tr>
+      <tr><td>Completion</td><td class="n">200</td><td>cursors in this repository's own code</td><td>first line · exact · edit similarity · still parses</td></tr>
+      <tr><td>Body</td><td class="n">120</td><td>40 hand-written + 80 written by a Claude agent</td><td>valid JSON · key recall · placeholders kept</td></tr>
+      <tr><td>Explain</td><td class="n">84</td><td>25 hand-written + 59 written by a Claude agent</td><td>mentions · shape</td></tr>
+      <tr><td>Agent</td><td class="n">60</td><td>written by a Claude agent; every editing case was checked to fail before a reference fix (44 of 44) and pass after it (44 of 44)</td><td>success · checks passed · bad calls</td></tr>
+    </tbody>
+  </table></div>
+  <div class="card">
+    <h3>Claude writes tests, never training data</h3>
+    <p class="small">Every file a Claude agent wrote starts with <code>// Written by Claude for evaluation only. Never use as training data.</code>,
+      and the training tools refuse those files and their case IDs. Training data comes from real commits, open-source
+      code, and the model's own output (step 5).</p>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="step" id="baseline">
+  <div class="step-head"><div class="num">STEP 4</div><h2>The base model's starting point</h2>
+    <p>The first scoring run found two problems that would have made any comparison unfair. Both were fixed before the
+      baseline that v1 is compared against.</p></div>
+  <div class="incidents">
+    <div class="incident"><div class="tag fixed">FIXED · tester</div><div class="body">
+      <div class="row"><b>seen</b><span>Every commit case in a <code>--limit 60</code> run came from one repository.</span></div>
+      <div class="row"><b>cause</b><span>The test file is sorted by repository, and the limit took the first 60 lines.</span></div>
+      <div class="row"><b>fix</b><span><code>eval.Sample</code> takes evenly spaced cases across every file of a job.</span></div></div></div>
+    <div class="incident"><div class="tag fixed">FIXED · app bug</div><div class="body">
+      <div class="row"><b>seen</b><span>Commit bodies for unrelated changes said "HTTP responses are cached on disk".</span></div>
+      <div class="row"><b>cause</b><span>The model copied the prompt's one example (an <code>httpcache</code> commit), and the grounding check let it through.</span></div>
+      <div class="row"><b>fix</b><span><code>leaksShot</code> in <code>internal/commitmsg</code> rejects a subject or bullet that names the example's subject matter when the real change doesn't. Test: <code>TestShotLeaksAreRejected</code>.</span></div>
+      <div class="row"><b>effect</b><span>The base model's "as written" rate fell from 43% to 27%. The 43% had counted copied text as success.</span></div></div></div>
+  </div>
+  <p class="small muted">The fair baseline is in step 9, next to v1.</p>
+</section>
+
+<!-- 5 -->
+<section class="step" id="data">
+  <div class="step-head"><div class="num">STEP 5</div><h2>Training data without a teacher model</h2>
+    <p>The plan's full recipe uses a large open model on a rented GPU to write labels. v1 was made on this laptop, so it
+      learned from two sources it could check: commits relabelled by the model itself and kept only when the app accepts
+      them, and completion cursors cut from permissively licensed open-source code.</p></div>
+  <div class="card">
+    <h3>Self-distillation for commit messages</h3>
+    <div class="loop" id="loop">
+      <div><b>1 · replay</b>A real commit is replayed into a temporary repository and staged.</div>
+      <div><b>2 · draft</b>The base model drafts a message with the app's exact prompt.</div>
+      <div><b>3 · subject</b>The author's real first line replaces the model's subject, repaired to the repository's rules, when it is a whole subject.</div>
+      <div><b>4 · accept</b>The app's validator must accept the result as written.</div>
+      <div><b>5 · keep</b>Only then is it a training example.</div>
+    </div>
+    <p class="small muted">The authors' own messages alone gave 0 of 1,567: the app wants grounded <code>- </code> bullets, and nearly
+      every human subject starts with a capital letter. Combining the model's bullets with the author's subject keeps
+      the author's intent and the app's format.</p>
+  </div>
+  <div class="cols">
+    <div class="chart">
+      <div class="ttl">Commit examples, from cases to training</div>
+      <div class="funnel" id="funnelC"></div>
+      <p class="small muted">"Whole subject" removed first lines cut mid-sentence ("fix bad json formatting (issue"), with an open
+        parenthesis, or a bot tag ("[skip CI] filtername"). Most kept subjects are plain, not conventional commits, because
+        most source repositories don't use the convention, and the app follows each repository's own style.</p>
+    </div>
+    <div class="chart">
+      <div class="ttl">Completion examples, from 8 repositories</div>
+      <div class="funnel" id="funnelF"></div>
+      <div class="tbl"><table>
+        <thead><tr><th>Repository</th><th>Licence</th><th class="n">Cursors</th></tr></thead>
+        <tbody id="repos"></tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>What v1 does not learn</h3>
+    <p class="small">There are 0 training examples for <code>.hit</code> bodies, explanations and the agent. Those need the teacher
+      model on a GPU (<code>training/gpu/whole_pipeline_gpu.sh</code>). v1 can only improve commits and completion; any change on the other
+      jobs is a side effect.</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="step" id="memory">
+  <div class="step-head"><div class="num">STEP 6</div><h2>Fitting training into 16 GB</h2>
+    <p>The first three attempts ran out of GPU memory before finishing a single step. Each attempt pointed to a different cause.</p></div>
+  <div class="incidents">
+    <div class="incident"><div class="tag">OOM 1</div><div class="body">
+      <div class="row"><b>setting</b><span>4 examples per step, up to 2,048 tokens each.</span></div>
+      <div class="row"><b>cause</b><span>The output layer scores all 248,320 tokens at every position: 4 × 2,048 × 248,320 × 4 bytes ≈ 8.1 GB for the scores alone.</span></div>
+      <div class="row"><b>change</b><span>1 example per step and gradient accumulation over 4, which trains the same way at a quarter of the peak.</span></div></div></div>
+    <div class="incident"><div class="tag">OOM 2 · 3</div><div class="body">
+      <div class="row"><b>setting</b><span>1 example per step at 2,048, then 1,536 tokens. Both still ran out.</span></div>
+      <div class="row"><b>cause</b><span>The fast GPU kernel for the linear-attention layers has no backward pass (<code>[Primitive::vjp] Not implemented for CustomKernel</code>),
+        so mlx-lm trains them with a loop over tokens. That loop keeps the layer's 16 × 128 × 128 memory (1 MiB in float32) for every token
+        of every linear layer: at least 18 × 1,536 × 1 MiB ≈ 27 GiB for one example.</span></div>
+      <div class="row"><b>fix</b><span><code>training/memory_fix.py</code>: the same recurrence computed 64 tokens at a time (the form Hugging Face
+        uses on GPUs), keeping one memory per chunk instead of per token.</span></div></div></div>
+  </div>
+
+  <div class="chart">
+    <div class="ttl">Watch one 1,536-token example go through a linear-attention layer</div>
+    <div class="controls">
+      <button type="button" id="modeLoop" aria-pressed="true">token by token (mlx-lm)</button>
+      <button type="button" id="modeChunk" aria-pressed="false">64-token chunks (fix)</button>
+      <button type="button" id="play">▶ play</button>
+    </div>
+    <div class="demo">
+      <div style="display:grid;gap:8px;min-width:0">
+        <div class="tokens" id="tokens" aria-hidden="true"></div>
+        <p class="small muted">Each square is 6 tokens (256 squares = 1,536 tokens). Lit squares have been processed; the meter shows
+          what must stay in memory for the backward pass across the 18 linear layers, plus the rest of the model.</p>
+        <div class="status" id="dstatus" aria-live="polite">Press play.</div>
+      </div>
+      <div class="meter">
+        <div class="bar" id="mbar"><div class="fill" id="mfill"></div><div class="limit" id="mlimit"><span>GPU limit 12.7 GB</span></div></div>
+        <div class="read" id="mread">0.0 GB</div>
+        <div class="small muted">scale: 0 to 32 GB</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="chart">
+      <div class="ttl">Peak memory for one training step</div>
+      <div class="key"><span><i class="sw" style="background:var(--bad)"></i>token loop, lower bound (estimated)</span><span><i class="sw" style="background:var(--base)"></i>chunked (measured)</span></div>
+      <svg id="memChart" viewBox="0 0 460 260" role="img" aria-label="Peak memory by sequence length"></svg>
+    </div>
+    <div class="card">
+      <h3>Proving the fix computes the same thing</h3>
+      <p class="small">A faster formula is only useful if it gives the same answer. <code>python training/memory_fix.py</code> compares it with mlx-lm's own loop on outputs, final memory and gradients:</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Case</th><th class="n">output</th><th class="n">memory</th><th class="n">gradient</th></tr></thead>
+        <tbody>
+          <tr><td>random keys</td><td class="n">1.2e-6</td><td class="n">1.9e-6</td><td class="n">1.1e-6</td></tr>
+          <tr><td>alike keys</td><td class="n">9.2e-7</td><td class="n">1.1e-6</td><td class="n">1.5e-6</td></tr>
+        </tbody>
+      </table></div>
+      <p class="small muted">Largest relative difference; float32 rounding is about 1e-7.</p>
+      <p class="small"><b>The case that caught a bug.</b> The first version inverted a 64 × 64 triangular matrix with a power series. It was exact on
+        random keys, but on real text, where neighbouring keys are alike, the terms reached about 1e17 and the loss came out
+        <code>nan</code>. It now uses block-by-block inversion, and the "alike keys" case stays in the check.</p>
+      <p class="small"><b>Inside the real model</b>, on a 628-token commit prompt:
+        fast kernel <b class="mono">3.0932</b> · mlx-lm loop <b class="mono">3.0969</b> · chunked <b class="mono">3.0947</b>. The fix sits between the two
+        originals, within bf16 rounding.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="step" id="train">
+  <div class="step-head"><div class="num">STEP 7</div><h2>Training v1</h2>
+    <p>LoRA leaves the original weights frozen and trains a small low-rank correction next to every linear layer. Later the
+      correction is folded into the weights, so v1 is a single file the same size as the base.</p></div>
+  <div class="cols">
+    <div class="card">
+      <h3>Settings</h3>
+      <dl class="facts">
+        <dt>method</dt><dd>LoRA with MLX (<code>training/train.py</code>)</dd>
+        <dt>rank · scale</dt><dd>16 · 2.0 (alpha 32), no dropout</dd>
+        <dt>where</dt><dd>all 24 layers, 186 linear layers</dd>
+        <dt>trained</dt><dd>10.8 M of 752 M parameters (1.44%)</dd>
+        <dt>examples</dt><dd>3,176 (392 commit + 2,784 completion); 63 held out, 3,113 trained</dd>
+        <dt>dropped</dt><dd>419 over 2,048 tokens, dropped rather than cut, because cutting would remove the instructions or the fill-in-the-middle marker</dd>
+        <dt>loss on</dt><dd>the answer only, never the prompt</dd>
+        <dt>batch</dt><dd>1 example × 4 accumulated = 778 updates, 1 epoch</dd>
+        <dt>learning rate</dt><dd>1e-4, 25 warm-up updates, cosine down to 1e-5, AdamW</dd>
+        <dt>time</dt><dd>6 h 17 min (08:17 to 14:34), about 6.3 s per example</dd>
+      </dl>
+    </div>
+    <div class="chart">
+      <div class="ttl">Loss while training</div>
+      <div class="key"><span><i class="sw" style="background:var(--accent)"></i>training (average of each 50 examples)</span><span><i class="sw hollow"></i>held out (24 of the 63, so it jumps)</span></div>
+      <svg id="lossChart" viewBox="0 0 460 260" role="img" aria-label="Training and held-out loss by step"></svg>
+      <div class="controls"><button type="button" id="replay">▶ replay the run</button><span class="status" id="lstatus"></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="step" id="export">
+  <div class="step-head"><div class="num">STEP 8</div><h2>Turning the training result into the app's format</h2>
+    <p><code>packaging/package.sh hittable-0.8b-v1</code> merges the correction into the weights, converts them with llama.cpp at the
+      app's pinned version, and quantises to Q4_K_M. It failed three times, each time differently.</p></div>
+  <div class="incidents">
+    <div class="incident"><div class="tag">FAIL 1</div><div class="body">
+      <div class="row"><b>seen</b><span><code>Tokenizer class Qwen3_5Tokenizer does not exist</code></span></div>
+      <div class="row"><b>cause</b><span>The merge wrote the tokenizer's class under the newer library's name; the converter pins an older library.</span></div>
+      <div class="row"><b>fix</b><span>Training never changes the tokenizer, so the export always copies the base's tokenizer files.</span></div></div></div>
+    <div class="incident"><div class="tag">FAIL 2</div><div class="body">
+      <div class="row"><b>seen</b><span>llama-server: <code>tensor 'blk.24.attn_norm.weight' not found</code></span></div>
+      <div class="row"><b>cause</b><span>Qwen3.5 carries a 25th block for multi-token prediction. MLX does not load it, so the merge had none, but the config still promised it.</span></div>
+      <div class="row"><b>fix</b><span><code>--no-mtp</code>. The app never uses that block, and it was not trained with v1.</span></div></div></div>
+    <div class="incident"><div class="tag">FAIL 3</div><div class="body">
+      <div class="row"><b>seen</b><span>The model loaded and answered in gibberish:</span></div>
+      <pre class="term"><span class="c">$ ./lab ask hittable-0.8b-v1 "explain HTTP 409 in one sentence"</span>
+<span class="er"> hairsinaovernt{ \K-acy^\-W \Hai\IONESIMATEاوδαymarv?ониYARIMieryl-1ortacy f&gt;,taНАолоaths…</span></pre>
+      <div class="row"><b>cause</b><span>MLX's merge saves weights the way MLX holds them in memory: it has already added 1.0 to every normalisation weight and reordered
+        the convolution weights. The converter expects the original layout and adds the 1.0 again.</span></div>
+      <div class="row"><b>fix</b><span><code>packaging/merge.py</code> adds the correction (<code>W += 2.0 × (A·B)ᵀ</code>, MLX's own formula) straight onto the base's original
+        weights. Only the 186 trained layers change; every other tensor keeps the base's exact bytes.</span></div>
+      <div class="row"><b>proof</b><span>Loss on the same text: base <b class="mono">3.2072</b>, base + correction <b class="mono">3.3097</b>, merged file <b class="mono">3.3097</b>. Identical, so the merge is exact.
+        (This counts the prompt too, which training never scored, which is why it can rise.)</span></div></div></div>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h3>After the fix, same question</h3>
+      <pre class="term"><span class="c">base</span>
+HTTP 409 indicates that the requested resource cannot be
+created because it already exists.
+<span class="c">265 ms · 19 tokens</span>
+
+<span class="c">hittable-0.8b-v1</span>
+<span class="ok">HTTP 409 indicates a conflict in the request.</span>
+<span class="c">204 ms · 13 tokens</span></pre>
+    </div>
+    <div class="card">
+      <h3>The saved file</h3>
+      <dl class="facts">
+        <dt>path</dt><dd><code>modellab/models/hittable-0.8b-v1-q4_k_m.gguf</code></dd>
+        <dt>size</dt><dd>529,297,344 bytes (505 MiB)</dd>
+        <dt>sha256</dt><dd class="mono">38745edad5019873…bbcd615</dd>
+        <dt>base kept</dt><dd><code>qwen3.5-0.8b.gguf</code>, untouched, for comparison</dd>
+        <dt>naming</dt><dd>every fine-tune gets the next version name; nothing is overwritten</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="step" id="results">
+  <div class="step-head"><div class="num">STEP 9</div><h2>v1 against the base</h2>
+    <p>Both models ran alone on the same server settings the app uses, against the same 60 cases per job. These were the first, smaller runs; step 12 has every model on all 728 cases, with the app fixes from steps 10 and 11.</p></div>
+  <div class="verdict" id="verdict"></div>
+  <div class="chart">
+    <div class="ttl">Quality, same cases (higher is better unless marked)</div>
+    <div class="key"><span><i class="sw hollow"></i>base qwen3.5-0.8b</span><span><i class="sw" style="background:var(--v1)"></i>hittable-0.8b-v1</span></div>
+    <svg id="qChart" viewBox="0 0 720 560" role="img" aria-label="Quality of base and v1 on each score"></svg>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>Job</th><th>Score</th><th class="n">base</th><th class="n">v1</th><th class="n">change</th></tr></thead>
+    <tbody id="qTable"></tbody>
+  </table></div>
+  <div class="card">
+    <h3>Same case, both models</h3>
+    <div class="cols">
+      <div style="display:grid;gap:8px;min-width:0">
+        <div class="eyebrow">completion · a TypeScript file, cursor after <code>Date</code></div>
+        <pre class="term"><span class="c">author wrote</span>  .now() / 1000);
+<span class="c">base</span>          <span class="er">(starts a new line)  );</span>
+<span class="c">v1</span>            <span class="ok">.now() / 1000);</span></pre>
+        <div class="eyebrow">completion · a test file, start of a line</div>
+        <pre class="term"><span class="c">author wrote</span>  vi.useFakeTimers();
+<span class="c">base</span>          <span class="er">(new line) const p = hittableProxy(form(…</span>
+<span class="c">v1</span>            <span class="ok">vi.useFakeTimers();</span></pre>
+        <p class="small muted">The base model's habit was to start a new line instead of finishing the current one, which is why it
+          scored 0% on the first line. Completion examples taught it to stop at the end of the line.</p>
+      </div>
+      <div style="display:grid;gap:8px;min-width:0">
+        <div class="eyebrow">commit · a sitemap fix in this repository</div>
+        <pre class="term"><span class="c">author wrote</span>  fix: sitemap 304 response
+<span class="c">base</span>          feat(vercel): add sitemap headers to serve
+              static files
+              - vercel.json (+17 −0)        <span class="er">← repaired</span>
+<span class="c">v1</span>            feat: add sitemap to vercel
+              - Added sitemap to vercel.json to enable
+                static sitemap.             <span class="ok">← as written</span></pre>
+        <div class="eyebrow">commit · URL paste handling</div>
+        <pre class="term"><span class="c">author wrote</span>  refactor: improve URL paste handling in UrlBar
+<span class="c">base</span>          feat: update files            <span class="er">← fell back</span>
+<span class="c">v1</span>            feat(components): add form validation
+              <span class="er">← as written, but wrong about the change</span></pre>
+        <p class="small muted">"As written" means the app's own checks accept the message. It does not mean the message is right:
+          the second v1 message passes the checks and misdescribes the change. Subject F1, which compares wording with the
+          author's real subject, rose only from 0.10 to 0.15. v1 learned the format much better than it learned to read a diff.</p>
+      </div>
+    </div>
+  </div>
+  <div class="cols">
+    <div class="chart">
+      <div class="ttl">Time to answer, median per case</div>
+      <div class="key"><span><i class="sw" style="background:var(--base)"></i>base</span><span><i class="sw" style="background:var(--v1)"></i>v1</span></div>
+      <svg id="latChart" viewBox="0 0 460 230" role="img" aria-label="Median response time per job"></svg>
+    </div>
+    <div class="card">
+      <h3>Efficiency</h3>
+      <p class="small">Measured with <code>scoring/speed_test.py</code>: each model on its own server, a fixed prompt, 128 generated tokens, median of 5 runs after one warm-up.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Measure</th><th class="n">base</th><th class="n">v1</th></tr></thead>
+        <tbody id="effTable"></tbody>
+      </table></div>
+      <p class="small muted">Same architecture and the same quantisation, so the cost is the same; differences of up to 10% come and go
+        between runs. v1 is 3 MB smaller because it drops the unused prediction block. v1 answers sooner on commits and completion
+        because its answers are shorter and stop where they should, not because it runs faster.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="step" id="improve">
+  <div class="step-head"><div class="num">STEP 10</div><h2>Raising the scores, part 1: free fixes and fair numbers</h2>
+    <p>Before any new training: fix what the app can fix by itself, re-score every model on all 728 cases instead of 60 per
+      job, and look at v1's own training checkpoints to see what would help most.</p></div>
+  <div class="incidents">
+    <div class="incident"><div class="tag fixed">FIXED · APP</div><div class="body">
+      <div class="row"><b>seen</b><span>v1's invalid bodies all ran to the 600-token limit and were cut off mid-JSON.</span></div>
+      <div class="row"><b>cause</b><span>Not loops: the model kept adding <em>new</em> items (ingredients, tracks, tags) and never closed the object. A repeat penalty (llama.cpp's DRY, now sent on body drafts) rescued only 2 of 8.</span></div>
+      <div class="row"><b>fix</b><span><code>reqassist.ParseBody</code> keeps everything up to the last complete item and closes the brackets, so you get an editable body instead of an error. <code>BodyComplete</code> tells a rescued reply from a whole one: the exams report both, and training never uses a rescued one.</span></div>
+      <div class="row"><b>proof</b><span>v1 valid JSON 90% → 100% on all 120 cases; 88% were finished without rescue.</span></div></div></div>
+    <div class="incident"><div class="tag">TRIED</div><div class="body">
+      <div class="row"><b>what</b><span>v1 at 8-bit (Q8_0) instead of 4-bit.</span></div>
+      <div class="row"><b>result</b><span>Within noise on every job (completion first line 24% vs 20% on 200 cases, about ±6 points), for 283 MB more. Not worth it yet.</span></div></div></div>
+    <div class="incident"><div class="tag">MEASURED</div><div class="body">
+      <div class="row"><b>what</b><span>Every model on every case: commit 322, completion 200, body 120, explain 84.</span></div>
+      <div class="row"><b>why</b><span>60 cases per job was off by up to 8 points: the base wrote usable commits 27% of the time on 60 cases, 35% on all 322.</span></div></div></div>
+  </div>
+  <div class="cols">
+    <div class="chart">
+      <div class="ttl">v1 during training: scores at its saved checkpoints</div>
+      <div class="key"><span><i class="sw" style="background:var(--v1)"></i>commit used as written</span><span><i class="sw hollow" style="border-color:var(--v1)"></i>completion first line right</span></div>
+      <svg id="ckChart" viewBox="0 0 460 250" role="img" aria-label="Commit and completion scores at 50, 75 and 100 percent of v1's training"></svg>
+      <p class="small muted">Both rise from half to three quarters of the way through, then flatten. The held-out loss kept falling to the end,
+        so v1 wasn't memorising. The lesson: more and better examples would help more than more training.</p>
+    </div>
+    <div class="card">
+      <h3>Full sets, before v2</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Score</th><th class="n">base</th><th class="n">v1</th><th class="n">v1 8-bit</th></tr></thead>
+        <tbody id="fullTable"></tbody>
+      </table></div>
+      <p class="small muted">Body and explain scores swing about ±10 points between runs (120 and 84 cases at temperature 0.2), so smaller
+        differences there are not real.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section class="step" id="teach">
+  <div class="step-head"><div class="num">STEP 11</div><h2>Raising the scores, part 2: better examples</h2>
+    <p>v1's weak spots came from its examples: no <code>.hit</code> examples at all, and commit messages the model had drafted for
+      itself. Part 2 replaced both.</p></div>
+  <div class="incidents">
+    <div class="incident"><div class="tag">TOO SLOW</div><div class="body">
+      <div class="row"><b>plan</b><span>A bigger open model as teacher, on this Mac (<code>teaching/teach_with_open_model.sh</code>).</span></div>
+      <div class="row"><b>seen</b><span>Qwen3.5-9B (5.7 GB) pushed the 16 GB Mac into swap: 2.7 words/s. Qwen3.5-4B (2.7 GB) fit, but another session's browser tests were using the GPU: about 4–5 words/s, roughly 10 hours for 700 tasks.</span></div>
+      <div class="row"><b>kept</b><span>Its first 59 task ideas, as inputs. The script stays for an idle machine or a rented GPU.</span></div></div></div>
+    <div class="incident"><div class="tag fixed">CLAUDE AS TEACHER</div><div class="body">
+      <div class="row"><b>asked</b><span>You asked Claude to write the examples and review all of them.</span></div>
+      <div class="row"><b>limits</b><span>Anthropic's terms restrict training <em>competing</em> models on Claude's output; a drafting helper inside an API client isn't one, so commit and <code>.hit</code> data are in, and agent data (a coding agent) stays out. The data is tagged and kept apart, and the model card says so.</span></div>
+      <div class="row"><b>bias</b><span>Claude also wrote the exams, so <code>.hit</code> scores may read slightly high. Any example within 0.6 word-overlap of an exam case was removed (6), and the writers never saw the exam files.</span></div></div></div>
+    <div class="incident"><div class="tag fixed">BUG · APP</div><div class="body">
+      <div class="row"><b>seen</b><span>Reviewed commit messages that were correct and specific were refused by the app's own check: only 230 of 375.</span></div>
+      <div class="row"><b>cause</b><span>For a small change the app shows the model the actual diff, but its "did you invent this?" check only knew the summary. Naming a file or function from the diff counted as invented, and the app fell back to its plain draft. That happened to real users too.</span></div>
+      <div class="row"><b>fix</b><span><code>spec.Shown</code> carries the rest of the prompt into the check; <code>TestGroundAcceptsWhatTheHunksShowed</code>.</span></div>
+      <div class="row"><b>proof</b><span>340 of 375 accepted after the fix. Base and v1 commit scores were re-run under it, so the comparison stays fair.</span></div></div></div>
+  </div>
+  <div class="cols">
+    <div class="card">
+      <h3>Commit examples: all 395 reviewed</h3>
+      <div class="stack" id="verdictBar" aria-label="8 kept, 367 fixed, 20 dropped"></div>
+      <div class="key"><span><i class="sw" style="background:var(--good)"></i>kept 8</span><span><i class="sw" style="background:var(--warn)"></i>fixed 367</span><span><i class="sw" style="background:var(--bad)"></i>dropped 20</span></div>
+      <ul class="plain small">
+        <li>Bullets that were only <code>dir: file (+2 −0)</code> instead of saying what changed.</li>
+        <li>"Added" for code that was modified or deleted, and features nobody wrote.</li>
+        <li>The upstream author's subject copied onto a different change.</li>
+        <li>Past tense, capitals, the wrong commit type for the repo.</li>
+      </ul>
+      <div class="funnel" id="funnelR"></div>
+    </div>
+    <div class="card">
+      <h3><code>.hit</code> examples: new</h3>
+      <div class="funnel" id="funnelH"></div>
+      <p class="small">Three writers covered 25 kinds of API (payments, devops, IoT, LLM APIs, GraphQL, JSON-RPC, webhooks…) and every status
+        family, including the tricky ones: a 200 that is a login page, GraphQL errors inside a 200, 429 with Retry-After.</p>
+      <p class="small">Rules a script checked on every one: the body only, never wrapped in <code>{"headers":…,"body":…}</code>; the field names asked
+        for; at most about 20 lines; environment values only as listed <code>&lt;&lt;KEY&gt;&gt;</code>s. Explanations: two or three plain sentences
+        that name the detail that matters.</p>
+      <pre class="term"><span class="c">ask</span>   Create an A record api.example.com → 198.51.100.24, TTL 300,
+      in the DNS zone from env
+<span class="c">body</span>  <span class="ok">{"zone_id": "&lt;&lt;ZONE_ID&gt;&gt;", "type": "A", "name": "api.example.com",
+       "content": "198.51.100.24", "ttl": 300}</span></pre>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Training v2</h3>
+    <dl class="facts">
+      <dt>starts from</dt><dd>v1's layer (<code>--resume</code>), learning rate 5e-5 (half of v1's)</dd>
+      <dt>examples</dt><dd>commit 340 ×2, body 176 ×2, explain 110 ×2, completion 640 (a 20% replay of v1's 3,200, so it doesn't slip) → 1,766 steps</dd>
+      <dt>time</dt><dd>03:25 → 05:15 on the M2 (1 h 50 min)</dd>
+      <dt>held-out loss</dt><dd>1.27 → 0.56 (optimistic: an example counted twice can land on both sides of the split; the exams are the measure)</dd>
+      <dt>file</dt><dd><code>models/hittable-0.8b-v2-q4_k_m.gguf</code>, 529,297,344 bytes, sha256 9c9d607e…3572; merge check 3.3089 vs 3.3129</dd>
+    </dl>
+  </div>
+  <div class="chart">
+    <div class="ttl">Loss while training v2</div>
+    <div class="key"><span><i class="sw" style="background:var(--muted)"></i>training (average of each 50 examples)</span><span><i class="sw" style="background:var(--v2)"></i>held out (all 36, every 294 steps)</span></div>
+    <svg id="v2Loss" viewBox="0 0 720 200" role="img" aria-label="v2 held-out loss during training"></svg>
+  </div>
+</section>
+
+<!-- 13 -->
+<section class="step" id="next">
+  <div class="step-head"><div class="num">TRY IT YOURSELF</div><h2>Commands, and what's left</h2>
+    <p>Everything runs from the <code>modellab/</code> folder with <code>./lab</code>. One model runs at a time.</p></div>
+  <div class="cols">
+    <div class="card">
+      <h3>Try the models</h3>
+      <pre class="term"><span class="c"># what is on disk</span>
+./lab status
+
+<span class="c"># one question to the base and to v2</span>
+./lab ask qwen3.5-0.8b "explain HTTP 409 in one sentence"
+./lab ask hittable-0.8b-v2 "explain HTTP 409 in one sentence"
+
+<span class="c"># each job once, with times and memory</span>
+./lab test hittable-0.8b-v2
+
+<span class="c"># the full exams, then side by side</span>
+./lab exam hittable-0.8b-v2
+./lab compare qwen3.5-0.8b-base hittable-0.8b-v1 hittable-0.8b-v2</pre>
+    </div>
+    <div class="card">
+      <h3>Make the next version</h3>
+      <pre class="term"><span class="c"># 3 · examples (or write new ones into teaching/)</span>
+./lab examples v2
+
+<span class="c"># 4 · practise, starting from v2</span>
+./lab train hittable-0.8b-v3 --data data/examples-v2 \
+    --from hittable-0.8b-v2 --lr 5e-5
+
+<span class="c"># 5 · package, 6 · exams again</span>
+./lab package hittable-0.8b-v3
+./lab exam hittable-0.8b-v3</pre>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Not done yet</h3>
+    <ul class="plain small">
+      <li><b>The coding agent</b> is not scored: its exam auto-approves the model's commands inside throwaway folders, so you run it
+        (<code>./lab agent hittable-0.8b-v2</code>). It has no training examples yet either; Claude won't write those (a coding agent is the
+        job closest to a competing model), so they need an open teacher on a rented GPU (<code>training/gpu/whole_pipeline_gpu.sh</code>).</li>
+      <li><b>Commit wording.</b> v2's messages are accepted far more often, but their wording still overlaps the developer's own subject
+        only a little (0.16): it describes the change in its own words.</li>
+      <li><b>Completion</b> held at v1's level (21% first line right). More real code, more languages, or a longer run would move it.</li>
+      <li><b>Real use.</b> Claude wrote both the <code>.hit</code> exams and the <code>.hit</code> examples, so those two scores may read a little
+        high. Trying v2 by hand (<code>./lab test</code>, <code>./lab serve</code>) is the honest check.</li>
+      <li><b>Publishing</b> (<code>./lab publish hittable-0.8b-v2</code>, asks first), and later <b>connecting it to the app</b>
+        (<code>modellab/app-integration/</code>). The app itself has no model code until then.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div>All numbers come from runs on 4–5 November 2026 on an Apple M2 with 16 GB, recorded in <code>modellab/results/</code> and <code>modellab/JOURNAL.md</code>. v2's faster tokens per second came from a quieter machine during its benchmark, not from the model.</div>
+  <div>Token-loop memory figures are lower bounds computed from the layer sizes; every other figure was measured.</div>
+</footer>
+</main>
+
+<script>
+/* ---------- data (from modellab/results and the training log) ---------- */
+const BASE = {"commit":{"modelRate":0.26666666666666666,"repairedRate":0.31666666666666665,"fallbackRate":0.4166666666666667,"validRate":1,"scopeMatch":0.5,"subjectF1":0.09709380071676477,"typeMatch":0.2777777777777778,"p50ms":2548},"fim":{"exact":0,"firstLine":0,"editSim":0.1481646568062341,"parseRate":0.15,"emptyRate":0.2,"p50ms":2687},"body":{"jsonValid":0.9666666666666667,"keyRecall":0.030555555555555555,"templatesKept":0.08333333333333333,"noInvented":0.9655172413793104,"p50ms":2765},"explain":{"mentionRecall":0.9083333333333333,"shapeOK":1,"p50ms":1872}};
+const V1 = {"commit":{"modelRate":0.6333333333333333,"repairedRate":0.26666666666666666,"fallbackRate":0.1,"validRate":1,"scopeMatch":0.5,"subjectF1":0.14543985970456555,"typeMatch":0.3333333333333333,"p50ms":1399},"fim":{"exact":0.2,"firstLine":0.21666666666666667,"editSim":0.5771524889322684,"parseRate":0.65,"emptyRate":0,"p50ms":1481},"body":{"jsonValid":0.8666666666666667,"keyRecall":0.16805555555555554,"templatesKept":0.25,"noInvented":0.7115384615384616,"p50ms":2528},"explain":{"mentionRecall":0.7944444444444445,"shapeOK":1,"p50ms":1410}}; /* results/20261104-144331-hittable-0.8b-v1.json */
+const BENCH = {
+  base: {"fileBytes":532517120,"coldStartS":1.51,"rssIdleBytes":946388992,"rssAfterBytes":1022066688,"promptTokPerS":255.2,"genTokPerS":36.9,"wall128S":3.56},
+  v1:   {"fileBytes":529297344,"coldStartS":1.48,"rssIdleBytes":942555136,"rssAfterBytes":1018150912,"promptTokPerS":284.6,"genTokPerS":39.6,"wall128S":3.33}
+};
+const GATES = {
+  headline: "Better at the two jobs it was trained for, worse at the two it wasn't",
+  summary: "Commit messages and completion improved on every main score and pass their gates. The .hit jobs had no training data, and they slipped: bodies now wrap the JSON in extra request fields and run long enough to be cut off, and explanations got shorter. v1 is a good commit and completion model, but it can't be the app's single model until v2 adds .hit and agent data.",
+  rows: [
+    ["Commit", "pass", "beats or matches every reference: used as written 27% → 63%, heuristic fallback 42% → 10%"],
+    ["Completion", "pass", "beats or matches every reference: first line 0% → 22%, still parses 15% → 65%"],
+    ["Body", "fail", "valid JSON 87%, the gate needs 95% (base 97%); key recall rose 3% → 17%"],
+    ["Explain", "fail", "mentions 79%, against 91% for the base"],
+    ["Agent", "na", "not scored here; see step 13"]
+  ]
+}; /* ./lab compare qwen3.5-0.8b-base hittable-0.8b-v1 */
+const TRAIN = [[50,2.428],[100,2.140],[150,1.764],[200,1.743],[250,1.628],[300,1.548],[350,1.474],[400,1.591],[450,1.407],[500,1.344],[550,1.306],[600,1.183],[650,0.972],[700,1.264],[750,1.203],[800,1.182],[850,1.299],[900,1.228],[950,1.242],[1000,1.206],[1050,1.302],[1100,1.305],[1150,1.011],[1200,0.913],[1250,0.845],[1300,1.053],[1350,0.768],[1400,1.141],[1450,0.882],[1500,0.755],[1550,0.847],[1600,1.075],[1650,0.879],[1700,0.950],[1750,1.070],[1800,0.875],[1850,0.778],[1900,1.151],[1950,1.060],[2000,0.968],[2050,0.940],[2100,0.759],[2150,0.820],[2200,1.090],[2250,0.744],[2300,0.828],[2350,0.857],[2400,0.961],[2450,0.680],[2500,0.889],[2550,0.748],[2600,0.895],[2650,0.915],[2700,1.063],[2750,0.854],[2800,0.658],[2850,0.743],[2900,0.847],[2950,0.912],[3000,0.788],[3050,0.788],[3100,0.697],[3113,0.958]];
+const VAL = [[1,2.452],[518,1.502],[1036,1.299],[1554,1.199],[2072,1.134],[2590,1.353],[3108,0.918],[3113,1.161]];
+const MEM = [[512,4.24],[1024,5.64],[1536,6.80],[2048,7.85]];
+const LIMIT = 12.7;
+const REPOS = [["spf13/cobra","Apache-2.0"],["charmbracelet/bubbletea","MIT"],["go-chi/chi","MIT"],["labstack/echo","MIT"],["honojs/hono","MIT"],["sindresorhus/ky","MIT"],["pallets/flask","BSD-3-Clause"],["encode/httpx","BSD-3-Clause"]];
+
+const NS = "http://www.w3.org/2000/svg";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function txt(parent, x, y, s, cls = "lbl", anchor = "start") { const t = el("text", { x, y, class: cls, "text-anchor": anchor }, parent); t.textContent = s; return t; }
+const pct = v => Math.round(v * 100) + "%";
+const gb = b => (b / 1e9).toFixed(2) + " GB";
+
+/* tooltip helper */
+function tipFor(chartEl) {
+  const t = document.createElement("div"); t.className = "tip"; chartEl.appendChild(t);
+  return {
+    show(html, evt) { const r = chartEl.getBoundingClientRect(); t.innerHTML = html; t.style.left = (evt.clientX - r.left) + "px"; t.style.top = (evt.clientY - r.top) + "px"; t.classList.add("show"); },
+    hide() { t.classList.remove("show"); }
+  };
+}
+
+/* ---------- hero tiles ---------- */
+function tiles() {
+  const box = document.getElementById("tiles"), B = FULL.base, V = FULL.v2;
+  const rows = [
+    ["commit · used as written", B.commit.modelRate, V.commit.modelRate, "accepted by the app without repair, 322 commits"],
+    ["completion · first line", B.fim.firstLine, V.fim.firstLine, "matches what the author wrote, 200 cursors"],
+    ["body · right keys", B.body.keyRecall, V.body.keyRecall, "the fields the request asked for, 120 requests"],
+  ];
+  for (const [k, b, v, d] of rows) {
+    const t = document.createElement("div"); t.className = "tile";
+    t.innerHTML = `<div class="k">${k}</div><div class="v">${pct(v)} <span class="from">from ${pct(b)}</span></div><div class="d">${d}</div>`;
+    box.appendChild(t);
+  }
+  const t = document.createElement("div"); t.className = "tile";
+  t.innerHTML = `<div class="k">cost to run</div><div class="v">${(FULL.bench.fileBytes / 1048576).toFixed(0)} MiB <span class="from">~${(FULL.bench.rssAfterBytes / 1e9).toFixed(1)} GB RAM</span></div><div class="d">same as the base; 4× smaller than the old 3B model</div>`;
+  box.appendChild(t);
+}
+
+/* ---------- pipeline ---------- */
+function pipeline() {
+  const svg = document.getElementById("pipe");
+  const nodes = [["base model", "Qwen3.5-0.8B · 508 MiB"], ["its weights", "the trainable copy"], ["examples", "question → answer"], ["practice", "a thin layer learns"], ["merge", "layer folded in"], ["model file", ".gguf · 505 MiB"], ["exams", "728 cases, again"]];
+  const w = 120, gap = (980 - nodes.length * w) / (nodes.length - 1), y = 45, h = 60;
+  const d = `M ${w / 2} ${y + h + 18} H ${980 - w / 2}`;
+  el("path", { d, class: "wire" }, svg);
+  nodes.forEach(([a, b], i) => {
+    const x = i * (w + gap), g = el("g", { class: "node" + (i === 0 || i === nodes.length - 1 ? " hot" : "") }, svg);
+    el("rect", { x, y, width: w, height: h, rx: 8 }, g);
+    txt(g, x + w / 2, y + 26, a, "", "middle");
+    txt(g, x + w / 2, y + 44, b, "sub", "middle");
+    el("circle", { cx: x + w / 2, cy: y + h + 18, r: 4, fill: "var(--line)" }, svg);
+    txt(svg, x + w / 2, 30, String(i), "sub", "middle");
+  });
+  const p = el("circle", { r: 6, class: "packet", cx: w / 2, cy: y + h + 18 }, svg);
+  if (!reduce) {
+    const m = el("animateMotion", { dur: "6s", repeatCount: "indefinite", path: `M 0 0 H ${980 - w}` }, p);
+  }
+}
+
+/* ---------- architecture strip ---------- */
+function arch() {
+  const a = document.getElementById("arch");
+  for (let i = 0; i < 24; i++) { const s = document.createElement("span"); if (i % 4 === 3) s.className = "full"; s.title = `layer ${i}: ${i % 4 === 3 ? "full attention" : "linear attention"}`; a.appendChild(s); }
+}
+
+/* ---------- funnels ---------- */
+function funnel(id, rows, max) {
+  const f = document.getElementById(id);
+  for (const [lab, n, alt] of rows) {
+    const r = document.createElement("div"); r.className = "frow";
+    r.innerHTML = `<div class="lab">${lab}</div><div class="track"><div class="fbar${alt ? " alt" : ""}" style="width:${(n / max * 100).toFixed(1)}%"></div></div><div class="cnt">${n.toLocaleString("en-US")}</div>`;
+    f.appendChild(r);
+  }
+}
+
+/* ---------- self-distillation loop highlight ---------- */
+function loop() {
+  const cells = [...document.querySelectorAll("#loop div")];
+  if (reduce) { cells.forEach(c => c.classList.add("lit")); return; }
+  let i = 0; setInterval(() => { cells.forEach((c, j) => c.classList.toggle("lit", j === i)); i = (i + 1) % cells.length; }, 1100);
+}
+
+/* ---------- token vs chunk demo ---------- */
+function demo() {
+  const N = 256, T = 1536, per = T / N, MAXGB = 32, rest = 2.9;
+  const grid = document.getElementById("tokens"), fill = document.getElementById("mfill"), read = document.getElementById("mread"), st = document.getElementById("dstatus");
+  document.getElementById("mlimit").style.bottom = (LIMIT / MAXGB * 100) + "%";
+  const cells = []; for (let i = 0; i < N; i++) { const c = document.createElement("i"); if (i % (64 / per * 1) === 0 && i) {} cells.push(c); grid.appendChild(c); }
+  let mode = "loop", timer = null;
+  const bl = document.getElementById("modeLoop"), bc = document.getElementById("modeChunk"), play = document.getElementById("play");
+  function setMode(m) { mode = m; bl.setAttribute("aria-pressed", m === "loop"); bc.setAttribute("aria-pressed", m === "chunk"); reset(); cells.forEach((c, i) => c.classList.toggle("chunk-edge", m === "chunk" && i % Math.round(64 / per) === 0 && i > 0)); }
+  function memAt(tokens) { // GB kept for backward at `tokens` processed
+    if (mode === "loop") return rest + 18 * tokens * 1048576 / 1e9;           // one 1 MiB state per token per layer
+    return rest + (6.80 - rest) * tokens / T;                                     // measured peak at 1,536 tokens, spread over the example
+  }
+  function show(tokens) {
+    const g = memAt(tokens), over = g > LIMIT;
+    fill.style.height = Math.min(100, g / MAXGB * 100) + "%"; fill.classList.toggle("over", over);
+    read.textContent = g.toFixed(1) + " GB";
+    return over;
+  }
+  function reset() { clearInterval(timer); timer = null; cells.forEach(c => c.classList.remove("on")); show(0); st.textContent = "Press play."; st.classList.remove("bad"); play.textContent = "▶ play"; }
+  function run() {
+    reset(); play.textContent = "■ stop";
+    let i = 0; const stepCells = mode === "loop" ? 1 : Math.round(64 / per);
+    const tick = () => {
+      for (let k = 0; k < stepCells && i < N; k++, i++) cells[i].classList.add("on");
+      const tokens = i * per, over = show(tokens);
+      st.textContent = mode === "loop" ? `token ${tokens.toLocaleString("en-US")} of 1,536 · ${tokens.toLocaleString("en-US")} memories kept per layer` : `chunk ${Math.ceil(tokens / 64)} of 24 · ${Math.ceil(tokens / 64)} memories kept per layer`;
+      if (over && mode === "loop") { clearInterval(timer); timer = null; st.textContent = `Out of memory at token ${tokens.toLocaleString("en-US")}: ${memAt(tokens).toFixed(1)} GB needed, 12.7 GB available.`; st.classList.add("bad"); play.textContent = "▶ play"; return; }
+      if (i >= N) { clearInterval(timer); timer = null; play.textContent = "▶ play"; if (mode === "chunk") st.textContent = "Done: 6.8 GB at the peak, measured. The step fits."; }
+    };
+    if (reduce) { while (timer !== "x" && i < N) { tick(); if (st.classList.contains("bad")) break; } return; }
+    timer = setInterval(tick, mode === "loop" ? 22 : 260);
+  }
+  bl.onclick = () => setMode("loop"); bc.onclick = () => setMode("chunk");
+  play.onclick = () => timer ? reset() : run();
+  setMode("loop");
+  // resting state: show where the token loop ends up, so the still frame tells the story
+  cells.forEach((c, i) => { if (i < 100) c.classList.add("on"); }); show(100 * per);
+  st.textContent = "Token by token: memory passes the GPU limit about a third of the way through. Press play, then try the chunked mode.";
+}
+
+/* ---------- memory chart ---------- */
+function memChart() {
+  const svg = document.getElementById("memChart"), W = 460, H = 260, L = 46, R = 10, T = 14, B = 34;
+  const ymax = 45, x0 = L, pw = W - L - R, ph = H - T - B, y = v => T + ph - v / ymax * ph;
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= ymax; v += 10) { el("line", { x1: x0, x2: W - R, y1: y(v), y2: y(v) }, g); txt(ax, x0 - 6, y(v) + 4, v + " GB", "lbl", "end"); }
+  el("line", { x1: x0, x2: W - R, y1: y(LIMIT), y2: y(LIMIT), stroke: "var(--fg)", "stroke-dasharray": "5 4", "stroke-width": 1.5 }, svg);
+  txt(svg, W - R, y(LIMIT) - 6, "GPU limit 12.7 GB", "val", "end");
+  const tip = tipFor(svg.parentNode), band = pw / MEM.length, bw = Math.min(28, band / 3.2);
+  MEM.forEach(([len, meas], i) => {
+    const cx = x0 + band * i + band / 2, loopGB = 2.9 + 18 * len * 1048576 / 1e9;
+    const bars = [[loopGB, "var(--bad)", `token loop at ${len}: ≥ ${loopGB.toFixed(1)} GB (estimate)`, -1], [meas, "var(--base)", `chunked at ${len}: ${meas.toFixed(2)} GB (measured)`, 1]];
+    for (const [v, c, label, side] of bars) {
+      const x = cx + (side < 0 ? -bw - 1 : 1), top = y(Math.min(v, ymax));
+      const r = el("path", { d: `M${x},${y(0)} V${top + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${y(0)} Z`, fill: c }, svg);
+      const hit = el("rect", { x: x - 2, y: T, width: bw + 4, height: ph, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", e => tip.show(label, e)); hit.addEventListener("mouseleave", tip.hide);
+      txt(svg, x + bw / 2, top - 5, v.toFixed(1), "val", "middle");
+    }
+    txt(ax, cx, H - 12, len.toLocaleString("en-US") + " tokens", "lbl", "middle");
+  });
+}
+
+/* ---------- loss chart ---------- */
+function lossChart() {
+  const svg = document.getElementById("lossChart"), W = 460, H = 260, L = 40, R = 12, T = 12, B = 30;
+  const xmax = 3113, ymax = 2.6, pw = W - L - R, ph = H - T - B;
+  const x = v => L + v / xmax * pw, y = v => T + ph - v / ymax * ph;
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= 2.5; v += 0.5) { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(ax, L - 6, y(v) + 4, v.toFixed(1), "lbl", "end"); }
+  for (const s of [0, 1000, 2000, 3000]) txt(ax, x(s), H - 10, s ? s.toLocaleString("en-US") : "0", "lbl", "middle");
+  txt(ax, W - R, H - 10, "examples", "lbl", "end");
+  el("path", { d: TRAIN.map(([s, l], i) => (i ? "L" : "M") + x(s).toFixed(1) + " " + y(l).toFixed(1)).join(" "), fill: "none", stroke: "var(--accent)", "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+  for (const [s, l] of VAL) el("circle", { cx: x(s), cy: y(l), r: 4.5, fill: "var(--surface)", stroke: "var(--base)", "stroke-width": 2 }, svg);
+  txt(svg, x(1) + 8, y(2.452) + 4, "2.45 at the start", "val");
+  const cross = el("line", { y1: T, y2: T + ph, stroke: "var(--muted)", "stroke-dasharray": "3 3", opacity: 0 }, svg);
+  const dot = el("circle", { r: 5, fill: "var(--accent)", opacity: 0 }, svg);
+  const tip = tipFor(svg.parentNode);
+  const hit = el("rect", { x: L, y: T, width: pw, height: ph, fill: "transparent" }, svg);
+  function at(step) { let best = TRAIN[0]; for (const p of TRAIN) if (Math.abs(p[0] - step) < Math.abs(best[0] - step)) best = p; return best; }
+  function mark(p) { cross.setAttribute("x1", x(p[0])); cross.setAttribute("x2", x(p[0])); cross.setAttribute("opacity", 1); dot.setAttribute("cx", x(p[0])); dot.setAttribute("cy", y(p[1])); dot.setAttribute("opacity", 1); }
+  hit.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect(), sx = (e.clientX - r.left) / r.width * W, step = (sx - L) / pw * xmax, p = at(step);
+    const v = VAL.reduce((a, b) => Math.abs(b[0] - p[0]) < Math.abs(a[0] - p[0]) ? b : a);
+    mark(p); tip.show(`example ${p[0].toLocaleString("en-US")}<br>training loss ${p[1].toFixed(3)}${Math.abs(v[0] - p[0]) < 60 ? `<br>held out ${v[1].toFixed(3)}` : ""}`, e);
+  });
+  hit.addEventListener("mouseleave", () => { tip.hide(); cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); });
+  const ls = document.getElementById("lstatus"); let rt = null;
+  document.getElementById("replay").onclick = () => {
+    clearInterval(rt); let i = 0;
+    const step = () => { const p = TRAIN[i]; mark(p); const h = Math.round(p[0] * 6.3 / 60); ls.textContent = `example ${p[0].toLocaleString("en-US")} · loss ${p[1].toFixed(2)} · ${Math.floor(h / 60)} h ${String(h % 60).padStart(2, "0")} min in`; if (++i >= TRAIN.length) clearInterval(rt); };
+    if (reduce) { i = TRAIN.length - 1; step(); return; }
+    rt = setInterval(step, 90);
+  };
+}
+
+/* ---------- quality ---------- */
+const QROWS = [
+  ["Commit", "as written", "commit", "modelRate", 1],
+  ["Commit", "falls back to the heuristic", "commit", "fallbackRate", -1],
+  ["Commit", "subject F1 (×100)", "commit", "subjectF1", 1],
+  ["Commit", "type matches", "commit", "typeMatch", 1],
+  ["Completion", "first line right", "fim", "firstLine", 1],
+  ["Completion", "exact", "fim", "exact", 1],
+  ["Completion", "edit similarity (×100)", "fim", "editSim", 1],
+  ["Completion", "still parses", "fim", "parseRate", 1],
+  ["Completion", "empty answer", "fim", "emptyRate", -1],
+  ["Body", "valid JSON", "body", "jsonValid", 1],
+  ["Body", "right keys", "body", "keyRecall", 1],
+  ["Body", "placeholders kept", "body", "templatesKept", 1],
+  ["Body", "invents no fields", "body", "noInvented", 1],
+  ["Explain", "mentions what matters", "explain", "mentionRecall", 1],
+  ["Explain", "right shape", "explain", "shapeOK", 1],
+];
+function quality() {
+  const svg = document.getElementById("qChart"), W = 720, rowH = 36, T = 26, L = 250, R = 60;
+  const H = T + QROWS.length * rowH + 30; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const pw = W - L - R, x = v => L + v * pw;
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= 1.0001; v += 0.25) { el("line", { x1: x(v), x2: x(v), y1: T - 8, y2: T + QROWS.length * rowH }, g); txt(ax, x(v), T - 12, Math.round(v * 100) + "%", "lbl", "middle"); }
+  const tip = tipFor(svg.parentNode);
+  let lastJob = "";
+  QROWS.forEach(([job, lab, k, m, dir], i) => {
+    const cy = T + i * rowH + rowH / 2, b = BASE[k][m], v = V1 ? V1[k][m] : null;
+    if (job !== lastJob) { txt(svg, 0, cy + 4, job, "val"); lastJob = job; }
+    txt(svg, 92, cy + 4, lab + (dir < 0 ? "  ↓ better" : ""), "lbl");
+    if (v != null) {
+      const better = dir * (v - b) > 0.005, worse = dir * (v - b) < -0.005;
+      el("line", { x1: x(b), x2: x(v), y1: cy, y2: cy, stroke: better ? "var(--good)" : worse ? "var(--bad)" : "var(--muted)", "stroke-width": 3, "stroke-linecap": "round" }, svg);
+    }
+    el("circle", { cx: x(b), cy, r: 6, fill: "var(--surface)", stroke: "var(--base)", "stroke-width": 2.5 }, svg);
+    if (v != null) el("circle", { cx: x(v), cy, r: 6.5, fill: "var(--v1)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    txt(svg, W - 4, cy + 4, v == null ? "…" : Math.round(v * 100) + "", "val", "end");
+    const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => tip.show(`${job} · ${lab}<br>base ${pct(b)}${v == null ? "" : ` → v1 ${pct(v)}`}`, e));
+    hit.addEventListener("mouseleave", tip.hide);
+  });
+  txt(svg, W - 4, T - 12, "v1", "lbl", "end");
+  const tb = document.getElementById("qTable");
+  for (const [job, lab, k, m, dir] of QROWS) {
+    const b = BASE[k][m], v = V1 ? V1[k][m] : null, d = v == null ? null : (v - b) * 100;
+    const cls = d == null ? "flat" : dir * d > 0.5 ? "up" : dir * d < -0.5 ? "down" : "flat";
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${job}</td><td>${lab}${dir < 0 ? " (lower is better)" : ""}</td><td class="n">${pct(b)}</td><td class="n">${v == null ? "…" : pct(v)}</td><td class="n ${cls}">${d == null ? "…" : (d > 0 ? "+" : "") + d.toFixed(0) + " pts"}</td>`;
+    tb.appendChild(tr);
+  }
+}
+
+/* ---------- latency ---------- */
+function latency() {
+  const svg = document.getElementById("latChart"), W = 460, H = 230, L = 44, R = 10, T = 18, B = 30;
+  const jobs = [["commit", "Commit"], ["fim", "Completion"], ["body", "Body"], ["explain", "Explain"]];
+  const ymax = 4000, pw = W - L - R, ph = H - T - B, y = v => T + ph - v / ymax * ph;
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= ymax; v += 1000) { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(ax, L - 6, y(v) + 4, (v / 1000) + " s", "lbl", "end"); }
+  const band = pw / jobs.length, bw = Math.min(30, band / 3.2), tip = tipFor(svg.parentNode);
+  jobs.forEach(([k, lab], i) => {
+    const cx = L + band * i + band / 2;
+    [[BASE[k].p50ms, "var(--base)", "base", -1], [V1 ? V1[k].p50ms : null, "var(--v1)", "v1", 1]].forEach(([v, c, who, side]) => {
+      if (v == null) return;
+      const x = cx + (side < 0 ? -bw - 1 : 1), top = y(v);
+      el("path", { d: `M${x},${y(0)} V${top + 4} q0,-4 4,-4 h${bw - 8} q4,0 4,4 V${y(0)} Z`, fill: c }, svg);
+      txt(svg, x + bw / 2, top - 5, (v / 1000).toFixed(1), "val", "middle");
+      const hit = el("rect", { x: x - 2, y: T, width: bw + 4, height: ph, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", e => tip.show(`${lab} · ${who}: ${v.toLocaleString("en-US")} ms median`, e)); hit.addEventListener("mouseleave", tip.hide);
+    });
+    txt(ax, cx, H - 10, lab, "lbl", "middle");
+  });
+}
+
+/* ---------- efficiency + verdict ---------- */
+function efficiency() {
+  const rows = [
+    ["file size", b => (b.fileBytes / 1048576).toFixed(0) + " MiB"],
+    ["cold start", b => b.coldStartS.toFixed(2) + " s"],
+    ["memory, idle", b => gb(b.rssIdleBytes)],
+    ["memory, after answering", b => gb(b.rssAfterBytes)],
+    ["reading the prompt", b => b.promptTokPerS.toFixed(0) + " tokens/s"],
+    ["writing the answer", b => b.genTokPerS.toFixed(1) + " tokens/s"],
+    ["128 tokens, end to end", b => b.wall128S.toFixed(2) + " s"],
+  ];
+  const tb = document.getElementById("effTable");
+  for (const [k, f] of rows) { const tr = document.createElement("tr"); tr.innerHTML = `<td>${k}</td><td class="n">${f(BENCH.base)}</td><td class="n">${f(BENCH.v1)}</td>`; tb.appendChild(tr); }
+}
+function verdict() {
+  const v = document.getElementById("verdict");
+  if (!GATES) { v.innerHTML = `<h3>Waiting for v1's scores</h3><p class="small muted">This section fills in from <code>results/</code> once the run finishes.</p>`; return; }
+  v.innerHTML = `<h3>${GATES.headline}</h3><p class="small">${GATES.summary}</p><div class="tbl"><table><thead><tr><th>Gate</th><th>Result</th><th>Why</th></tr></thead><tbody>${GATES.rows.map(r => `<tr><td>${r[0]}</td><td><span class="pill ${r[1]}">${r[1] === "pass" ? "PASS" : r[1] === "fail" ? "FAIL" : "NOT RUN"}</span></td><td>${r[2]}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+
+/* ---------- round two: full-set data (results/2026110[45]-*.json, base and v1 bodies re-scored with the rescue,
+   commits re-scored under the commit-check fix) ---------- */
+const FULL = {"base": {"commit": {"n": 322, "modelRate": 0.4254658385093168, "repairedRate": 0.2608695652173913, "fallbackRate": 0.3136645962732919, "validRate": 0.9968944099378882, "scopeMatch": 0.2, "subjectF1": 0.1150675770961347, "bodyRate": 0.6863354037267081, "typeMatch": 0.40594059405940597, "scopedN": 10, "typedN": 101, "p50ms": 1773, "p95ms": 3209}, "fim": {"n": 200, "exact": 0, "firstLine": 0, "editSim": 0.14494654042803906, "parseRate": 0.1527777777777778, "emptyRate": 0.175, "p50ms": 2176, "p95ms": 4174}, "body": {"n": 120, "jsonValid": 1, "complete": 0.95, "keyRecall": 0.047222222222222214, "templatesKept": 0.41935483870967744, "noInvented": 0.9666666666666667, "p50ms": 3178}, "explain": {"n": 84, "mentionRecall": 0.9126984126984126, "shapeOK": 1, "p50ms": 1698}}, "v1": {"commit": {"n": 322, "modelRate": 0.7360248447204969, "repairedRate": 0.15527950310559005, "fallbackRate": 0.10869565217391304, "validRate": 1, "scopeMatch": 0.2, "subjectF1": 0.13925149047294594, "bodyRate": 0.8913043478260869, "typeMatch": 0.2871287128712871, "scopedN": 10, "typedN": 101, "p50ms": 1283, "p95ms": 2422}, "fim": {"n": 200, "exact": 0.18, "firstLine": 0.2, "editSim": 0.5439398671609584, "parseRate": 0.8055555555555556, "emptyRate": 0, "p50ms": 1665, "p95ms": 3507}, "body": {"n": 120, "jsonValid": 1, "complete": 0.8833333333333333, "keyRecall": 0.1361111111111111, "templatesKept": 0.22580645161290322, "noInvented": 0.6, "p50ms": 3883}, "explain": {"n": 84, "mentionRecall": 0.7876984126984126, "shapeOK": 1, "p50ms": 1252}}, "v2": {"commit": {"n": 322, "modelRate": 0.8633540372670807, "repairedRate": 0.09627329192546584, "fallbackRate": 0.040372670807453416, "validRate": 1, "scopeMatch": 0.2, "subjectF1": 0.16481126682076108, "bodyRate": 0.9596273291925466, "typeMatch": 0.31683168316831684, "scopedN": 10, "typedN": 101, "p50ms": 1353, "p95ms": 2418}, "fim": {"n": 200, "exact": 0.19, "firstLine": 0.21, "editSim": 0.5326769168338868, "parseRate": 0.7777777777777778, "emptyRate": 0, "p50ms": 1340, "p95ms": 2765}, "body": {"n": 120, "jsonValid": 1, "complete": 1, "keyRecall": 0.7566666666666666, "templatesKept": 0.8387096774193549, "noInvented": 0.9416666666666667, "p50ms": 904}, "explain": {"n": 84, "mentionRecall": 0.9305555555555555, "shapeOK": 1, "p50ms": 1040}}, "base1": {"commit": {"n": 322, "modelRate": 0.34782608695652173, "repairedRate": 0.30124223602484473, "fallbackRate": 0.35093167701863354, "validRate": 1, "scopeMatch": 0.2, "subjectF1": 0.10220282235850936, "bodyRate": 0.6490683229813664, "typeMatch": 0.39603960396039606, "scopedN": 10, "typedN": 101, "p50ms": 2205, "p95ms": 4021}, "fim": {"n": 200, "exact": 0, "firstLine": 0, "editSim": 0.14494654042803906, "parseRate": 0.1527777777777778, "emptyRate": 0.175, "p50ms": 2176, "p95ms": 4174}, "body": {"n": 120, "jsonValid": 1, "complete": 0.95, "keyRecall": 0.047222222222222214, "templatesKept": 0.41935483870967744, "noInvented": 0.9666666666666667, "p50ms": 3178}, "explain": {"n": 84, "mentionRecall": 0.9126984126984126, "shapeOK": 1, "p50ms": 1698}}, "v1first": {"commit": {"n": 322, "modelRate": 0.6428571428571429, "repairedRate": 0.22981366459627328, "fallbackRate": 0.12732919254658384, "validRate": 1, "scopeMatch": 0.2, "subjectF1": 0.14029595331941389, "bodyRate": 0.8726708074534162, "typeMatch": 0.27722772277227725, "scopedN": 10, "typedN": 101, "p50ms": 1637, "p95ms": 3449}, "fim": {"n": 200, "exact": 0.18, "firstLine": 0.2, "editSim": 0.5439398671609584, "parseRate": 0.8055555555555556, "emptyRate": 0, "p50ms": 1665, "p95ms": 3507}, "body": {"n": 120, "jsonValid": 1, "complete": 0.8833333333333333, "keyRecall": 0.1361111111111111, "templatesKept": 0.22580645161290322, "noInvented": 0.6, "p50ms": 3883}, "explain": {"n": 84, "mentionRecall": 0.7876984126984126, "shapeOK": 1, "p50ms": 1252}}, "q8": {"commit": {"n": 322, "modelRate": 0.6335403726708074, "repairedRate": 0.2204968944099379, "fallbackRate": 0.14596273291925466, "validRate": 1, "scopeMatch": 0.2, "subjectF1": 0.14065476277514832, "bodyRate": 0.8540372670807453, "typeMatch": 0.27722772277227725, "scopedN": 10, "typedN": 101, "p50ms": 1638, "p95ms": 3264}, "fim": {"n": 200, "exact": 0.21, "firstLine": 0.24, "editSim": 0.5530743169668583, "parseRate": 0.7777777777777778, "emptyRate": 0, "p50ms": 1424, "p95ms": 2808}, "body": {"n": 120, "jsonValid": 1, "complete": 0.8916666666666667, "keyRecall": 0.23541666666666666, "templatesKept": 0.06451612903225806, "noInvented": 0.75, "p50ms": 2504}, "explain": {"n": 84, "mentionRecall": 0.8234126984126983, "shapeOK": 1, "p50ms": 1810}}, "bench": {"name": "hittable-0.8b-v2", "gguf": "hittable-0.8b-v2-q4_k_m.gguf", "fileBytes": 529297344, "coldStartS": 2.45, "rssIdleBytes": 936574976, "rssAfterBytes": 1012318208, "promptTokPerS": 337.5, "genTokPerS": 50.8, "wall128S": 2.61, "runs": 5}};
+const CK = [["50%", 0.578, 0.15], ["75%", 0.618, 0.215], ["100% (v1)", 0.643, 0.20]]; /* commit as written, fim first line */
+const VAL2 = [[1,1.271],[294,0.787],[588,0.71],[882,0.66],[1176,0.615],[1470,0.582],[1764,0.559],[1766,0.56]];
+const TRAIN2 = [[50,1.246],[100,1.085],[150,0.995],[200,1.088],[250,0.887],[300,1.013],[350,0.988],[400,0.894],[450,0.904],[500,0.737],[550,0.799],[600,0.724],[650,0.795],[700,0.877],[750,0.746],[800,0.866],[850,0.824],[900,0.561],[950,0.783],[1000,0.815],[1050,0.951],[1100,0.622],[1150,0.638],[1200,0.78],[1250,0.703],[1300,0.675],[1350,0.72],[1400,0.655],[1450,0.777],[1500,0.593],[1550,0.802],[1600,0.714],[1650,0.617],[1700,0.795],[1750,0.597],[1766,0.574]];
+const GATES2 = {"headline": "v2 passes all four gates; v1 passed two", "summary": "Every gate compares against the base model and the app's plain heuristic draft, on the full exams. v2 is better than v1 on commits, bodies and explanations by wide margins, and holds v1's completion within noise (first line 21% vs 20%, still parses 78% vs 81%, about ±6 points on 200 cases). The body and explanation exams were written by Claude, as were their training examples, so those two gains may read somewhat high; the overlap check removed near-copies, but style can still match. Agent scoring still needs you to run it.", "rows": [["Commit", "pass", "pass", "used as written 42% → 74% → 86%; falls back 31% → 11% → 4%; subject F1 0.12 → 0.14 → 0.16"], ["Completion", "pass", "pass", "first line 0% → 20% → 21%; still parses 15% → 81% → 78%"], ["Body", "pass", "pass", "valid JSON 100% for all three with the rescue; finished without it 95% → 88% → 100%; right keys 5% → 14% → 76%"], ["Explain", "fail", "pass", "mentions what matters 91% → 79% → 93%"], ["Agent", "na", "na", "not scored: needs you to run it (it auto-approves the model's commands in throwaway folders)"]]};
+
+function story() {
+  const cards = [...document.querySelectorAll("#storySteps > div")], btn = document.getElementById("storyPlay"), st = document.getElementById("storyStatus");
+  let i = -1, timer = null;
+  const show = k => { cards.forEach((c, j) => c.classList.toggle("lit", j === k)); st.textContent = k < 0 ? "" : `step ${k + 1} of ${cards.length}: ${cards[k].querySelector("b").textContent.toLowerCase()}`; };
+  const stop = () => { clearInterval(timer); timer = null; btn.textContent = "▶ play the steps"; btn.setAttribute("aria-pressed", "false"); };
+  btn.addEventListener("click", () => {
+    if (timer) { stop(); return; }
+    btn.textContent = "❚❚ pause"; btn.setAttribute("aria-pressed", "true");
+    const tick = () => { i = (i + 1) % cards.length; show(i); if (i === cards.length - 1) stop(); };
+    if (i === cards.length - 1) i = -1;
+    tick(); timer = setInterval(tick, reduce ? 2600 : 1600);
+  });
+  cards.forEach((c, j) => c.addEventListener("mouseenter", () => { if (!timer) { i = j; show(j); } }));
+}
+
+function ckChart() {
+  const svg = document.getElementById("ckChart"), W = 460, H = 250, L = 44, R = 92, T = 16, B = 34;
+  const x = i => L + i * (W - L - R) / 2, y = v => T + (1 - v / 0.8) * (H - T - B);
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= 0.8001; v += 0.2) { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(ax, L - 8, y(v) + 4, Math.round(v * 100) + "%", "lbl", "end"); }
+  CK.forEach(([lab], i) => txt(ax, x(i), H - 12, lab, "lbl", "middle"));
+  const tip = tipFor(svg.parentNode);
+  [[1, "commit as written", false], [2, "completion first line", true]].forEach(([k, name, hollow]) => {
+    el("polyline", { points: CK.map((r, i) => `${x(i)},${y(r[k])}`).join(" "), fill: "none", stroke: "var(--v1)", "stroke-width": 2, "stroke-dasharray": hollow ? "5 4" : "none" }, svg);
+    CK.forEach((r, i) => {
+      const c = el("circle", { cx: x(i), cy: y(r[k]), r: 5, fill: hollow ? "var(--surface)" : "var(--v1)", stroke: hollow ? "var(--v1)" : "var(--surface)", "stroke-width": 2 }, svg);
+      const hit = el("circle", { cx: x(i), cy: y(r[k]), r: 14, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", e => tip.show(`${r[0]} · ${name}<br>${pct(r[k])}`, e)); hit.addEventListener("mouseleave", tip.hide);
+    });
+    txt(svg, x(2) + 10, y(CK[2][k]) + 4, `${k === 1 ? "commit" : "first line"} ${pct(CK[2][k])}`, "lbl");
+  });
+}
+
+function fullTable() {
+  const rows = [["commit used as written", "commit", "modelRate"], ["commit falls back", "commit", "fallbackRate"], ["completion first line", "fim", "firstLine"],
+    ["completion still parses", "fim", "parseRate"], ["body valid JSON", "body", "jsonValid"], ["body finished", "body", "complete"], ["body right keys", "body", "keyRecall"], ["explain mentions", "explain", "mentionRecall"]];
+  document.getElementById("fullTable").innerHTML = rows.map(([lab, k, m]) => `<tr><td>${lab}</td><td class="n">${pct(FULL.base1[k][m])}</td><td class="n">${pct(FULL.v1first[k][m])}</td><td class="n">${pct(FULL.q8[k][m])}</td></tr>`).join("");
+}
+
+function verdictBar() {
+  const box = document.getElementById("verdictBar"), parts = [[8, "var(--good)", "kept"], [367, "var(--warn)", "fixed"], [20, "var(--bad)", "dropped"]];
+  box.innerHTML = parts.map(([n, c, l]) => `<span title="${l} ${n}" style="flex:${n};background:${c}"></span>`).join("");
+}
+
+function v2Loss() {
+  const svg = document.getElementById("v2Loss"), W = 720, H = 200, L = 44, R = 70, T = 12, B = 30, xmax = 1766, ymax = 1.4;
+  const x = s => L + s / xmax * (W - L - R), y = v => T + (1 - v / ymax) * (H - T - B);
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= 1.4001; v += 0.35) { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(ax, L - 8, y(v) + 4, v.toFixed(2), "lbl", "end"); }
+  for (const s of [0, 441, 882, 1323, 1766]) txt(ax, x(s), H - 10, s.toLocaleString("en-US"), "lbl", "middle");
+  el("polyline", { points: TRAIN2.map(([s, v]) => `${x(s)},${y(v)}`).join(" "), fill: "none", stroke: "var(--muted)", "stroke-width": 1.5, opacity: 0.7 }, svg);
+  el("polyline", { points: VAL2.map(([s, v]) => `${x(s)},${y(v)}`).join(" "), fill: "none", stroke: "var(--v2)", "stroke-width": 2.5 }, svg);
+  VAL2.forEach(([s, v]) => el("circle", { cx: x(s), cy: y(v), r: 4, fill: "var(--v2)", stroke: "var(--surface)", "stroke-width": 2 }, svg));
+  txt(svg, x(1766) + 8, y(0.56) + 4, "0.56", "lbl");
+}
+
+const Q3 = [
+  ["Commit", "used as written", "commit", "modelRate", 1], ["Commit", "falls back", "commit", "fallbackRate", -1],
+  ["Commit", "subject F1 (×100)", "commit", "subjectF1", 1], ["Commit", "type matches", "commit", "typeMatch", 1],
+  ["Completion", "first line right", "fim", "firstLine", 1], ["Completion", "exact", "fim", "exact", 1],
+  ["Completion", "edit similarity (×100)", "fim", "editSim", 1], ["Completion", "still parses", "fim", "parseRate", 1],
+  ["Body", "valid JSON (rescued)", "body", "jsonValid", 1], ["Body", "finished, not cut off", "body", "complete", 1],
+  ["Body", "right keys", "body", "keyRecall", 1], ["Body", "placeholders kept", "body", "templatesKept", 1], ["Body", "invents no placeholders", "body", "noInvented", 1],
+  ["Explain", "mentions what matters", "explain", "mentionRecall", 1], ["Explain", "right shape", "explain", "shapeOK", 1],
+];
+function quality3() {
+  const svg = document.getElementById("q3Chart"), W = 720, rowH = 36, T = 26, L = 250, R = 96;
+  const H = T + Q3.length * rowH + 20; svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const x = v => L + v * (W - L - R);
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= 1.0001; v += 0.25) { el("line", { x1: x(v), x2: x(v), y1: T - 8, y2: T + Q3.length * rowH }, g); txt(ax, x(v), T - 12, Math.round(v * 100) + "%", "lbl", "middle"); }
+  const tip = tipFor(svg.parentNode); let last = "";
+  Q3.forEach(([job, lab, k, m, dir], i) => {
+    const cy = T + i * rowH + rowH / 2, b = FULL.base[k][m], a = FULL.v1[k][m], c = FULL.v2[k][m];
+    if (job !== last) { txt(svg, 0, cy + 4, job, "val"); last = job; }
+    txt(svg, 92, cy + 4, lab + (dir < 0 ? "  ↓ better" : ""), "lbl");
+    const lo = Math.min(b, a, c), hi = Math.max(b, a, c);
+    el("line", { x1: x(lo), x2: x(hi), y1: cy, y2: cy, stroke: "var(--line)", "stroke-width": 3, "stroke-linecap": "round" }, svg);
+    el("circle", { cx: x(b), cy, r: 6, fill: "var(--surface)", stroke: "var(--base)", "stroke-width": 2.5 }, svg);
+    el("circle", { cx: x(a), cy, r: 6, fill: "var(--v1)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    el("circle", { cx: x(c), cy, r: 6.5, fill: "var(--v2)", stroke: "var(--surface)", "stroke-width": 2 }, svg);
+    const d = (c - a) * 100 * dir, cls = d > 2 ? "var(--good)" : d < -2 ? "var(--bad)" : "var(--muted)";
+    const t = txt(svg, W - 4, cy + 4, `${Math.round(c * 100)}  ${c - a >= 0 ? "+" : "−"}${Math.abs(Math.round((c - a) * 100))}`, "val", "end"); t.setAttribute("fill", cls);
+    const hit = el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => tip.show(`${job} · ${lab}<br>base ${pct(b)} · v1 ${pct(a)} · v2 ${pct(c)}`, e)); hit.addEventListener("mouseleave", tip.hide);
+  });
+  txt(svg, W - 4, T - 12, "v2  vs v1", "lbl", "end");
+  document.getElementById("q3Table").innerHTML = Q3.map(([job, lab, k, m, dir]) => {
+    const b = FULL.base[k][m], a = FULL.v1[k][m], c = FULL.v2[k][m], d = (c - a) * 100, cl = dir * d > 2 ? "up" : dir * d < -2 ? "down" : "flat";
+    return `<tr><td>${job}</td><td>${lab}${dir < 0 ? " (lower is better)" : ""}</td><td class="n">${pct(b)}</td><td class="n">${pct(a)}</td><td class="n">${pct(c)}</td><td class="n ${cl}">${d > 0 ? "+" : ""}${d.toFixed(0)} pts</td></tr>`;
+  }).join("");
+}
+
+function efficiency3() {
+  const B = { base: BENCH.base, v1: BENCH.v1, v2: FULL.bench };
+  const rows = [["file", b => (b.fileBytes / 1048576).toFixed(0) + " MiB"], ["cold start", b => b.coldStartS.toFixed(2) + " s"], ["memory, idle", b => gb(b.rssIdleBytes)],
+    ["memory, after answering", b => gb(b.rssAfterBytes)], ["reading the prompt", b => b.promptTokPerS.toFixed(0) + " tok/s"], ["writing the answer", b => b.genTokPerS.toFixed(1) + " tok/s"], ["128 tokens, wall", b => b.wall128S.toFixed(2) + " s"]];
+  document.getElementById("eff3Table").innerHTML = rows.map(([k, f]) => `<tr><td>${k}</td><td class="n">${f(B.base)}</td><td class="n">${f(B.v1)}</td><td class="n">${f(B.v2)}</td></tr>`).join("");
+}
+
+function verdict2() {
+  const v = document.getElementById("verdict2");
+  v.innerHTML = `<h3>${GATES2.headline}</h3><p class="small">${GATES2.summary}</p><div class="tbl"><table><thead><tr><th>Gate</th><th>v1</th><th>v2</th><th>Why</th></tr></thead><tbody>${GATES2.rows.map(r => `<tr><td>${r[0]}</td>${[r[1], r[2]].map(s => `<td><span class="pill ${s}">${s === "pass" ? "PASS" : s === "fail" ? "FAIL" : "NOT RUN"}</span></td>`).join("")}<td>${r[3]}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+
+/* ---------- how it learns: one example, before and after training ---------- */
+const TRUTH = ['{', '"first_name"', ':', '"Alex"', ',', '"last_name"', ':', '"Johnson"', ',', '"phone"', ':', '"555-123-4567"', '}'];
+const LEARN = {
+  before: { label: "before training: the base model", loss: "2.45",
+    guess: ['{', '"body"', ':', '{', '"email"', ':', '"john@example.com"', ',', '"name"', ':', '"John Doe"', '…', '"headers"'],
+    conf: [0.9, 0.06, 0.4, 0.05, 0.08, 0.3, 0.05, 0.1, 0.35, 0.05, 0.12, 0.08, 0.2] },
+  after: { label: "after training: v2", loss: "0.56",
+    guess: TRUTH,
+    conf: [0.98, 0.91, 0.97, 0.62, 0.95, 0.93, 0.97, 0.55, 0.94, 0.88, 0.97, 0.47, 0.96] },
+};
+function learnDemo() {
+  const panels = ["lp1", "lp2", "lp3", "lp4"].map(id => document.getElementById(id));
+  const guess = document.getElementById("guess"), truth = document.getElementById("truth"), lossv = document.getElementById("lossv");
+  const layer = document.getElementById("layer"), st = document.getElementById("learnStatus");
+  const play = document.getElementById("learnPlay"), round = document.getElementById("learnRound");
+  layer.innerHTML = "<i></i>".repeat(72);
+  const cells = [...layer.children];
+  let state = "before", timers = [];
+  const later = (ms, f) => timers.push(setTimeout(f, reduce ? 0 : ms));
+  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+  const lit = k => panels.forEach((p, i) => p.classList.toggle("lit", i === k));
+  function render(n, upto) {
+    const d = LEARN[n];
+    guess.innerHTML = d.guess.slice(0, upto.g).map((t, i) => `<span class="tok${d.guess[i] === TRUTH[i] ? "" : " bad"}">${t}</span>`).join("");
+    truth.innerHTML = TRUTH.slice(0, upto.t).map((t, i) => `<span class="tok${d.guess[i] === t ? " ok" : " bad"}">${t}<i><b style="width:${Math.round(d.conf[i] * 100)}%"></b></i></span>`).join("");
+    lossv.textContent = upto.t >= TRUTH.length ? d.loss : "–";
+  }
+  function nudge(amount) { cells.forEach(c => { c.style.opacity = (0.15 + Math.random() * amount).toFixed(2); }); }
+  function run(n) {
+    clear(); state = n; const d = LEARN[n];
+    play.setAttribute("aria-pressed", "true");
+    st.textContent = d.label;
+    lit(0); render(n, { g: 0, t: 0 });
+    let t = 600;
+    later(t, () => lit(1));
+    d.guess.forEach((_, i) => later(t += 260, () => render(n, { g: i + 1, t: 0 })));
+    later(t += 500, () => lit(2));
+    TRUTH.forEach((_, i) => later(t += 200, () => render(n, { g: d.guess.length, t: i + 1 })));
+    later(t += 600, () => { lit(3); st.textContent = `${d.label} · loss ${d.loss}: the layer shifts ${n === "before" ? "a lot" : "only a little"}`; });
+    for (let k = 0; k < 4; k++) later(t += 350, () => nudge(n === "before" ? 0.85 : 0.25));
+    later(t += 400, () => { play.setAttribute("aria-pressed", "false");
+      st.textContent = n === "before" ? "the base model wrapped the body in \"body\" and \"headers\", and used one name field: high loss, big nudge. Try ↻ after training." : "v2, after thousands of examples: exactly the three fields asked for, low loss, small nudge."; });
+  }
+  play.addEventListener("click", () => run(state));
+  round.addEventListener("click", () => run(state === "before" ? "after" : "before"));
+  round.addEventListener("click", () => { round.textContent = state === "before" ? "↻ after training" : "↺ before training"; });
+  render("before", { g: LEARN.before.guess.length, t: TRUTH.length }); nudge(0.5);
+}
+
+function bothLoss() {
+  const svg = document.getElementById("bothLoss"), W = 720, H = 220, L = 44, R = 20, T = 14, B = 34, n1 = 3113, xmax = n1 + 1766, ymax = 2.6;
+  const x = s => L + s / xmax * (W - L - R), y = v => T + (1 - v / ymax) * (H - T - B);
+  const g = el("g", { class: "grid" }, svg), ax = el("g", { class: "axis" }, svg);
+  for (let v = 0; v <= 2.5; v += 0.5) { el("line", { x1: L, x2: W - R, y1: y(v), y2: y(v) }, g); txt(ax, L - 8, y(v) + 4, v.toFixed(1), "lbl", "end"); }
+  for (const s of [0, 1000, 2000, 3000, 4000]) txt(ax, x(s), H - 10, s.toLocaleString("en-US") + (s ? "" : " examples"), "lbl", s ? "middle" : "start");
+  el("line", { x1: x(n1), x2: x(n1), y1: T, y2: H - B, stroke: "var(--muted)", "stroke-dasharray": "4 4" }, svg);
+  txt(svg, x(n1) + 6, T + 10, "v2 starts from v1", "lbl");
+  const p1 = TRAIN.map(([s, v]) => `${x(s)},${y(v)}`).join(" "), p2 = TRAIN2.map(([s, v]) => `${x(n1 + s)},${y(v)}`).join(" ");
+  const l1 = el("polyline", { points: p1, fill: "none", stroke: "var(--v1)", "stroke-width": 2 }, svg);
+  const l2 = el("polyline", { points: p2, fill: "none", stroke: "var(--v2)", "stroke-width": 2 }, svg);
+  if (!reduce) for (const l of [l1, l2]) { const len = l.getTotalLength ? l.getTotalLength() : 0; if (len) { l.style.strokeDasharray = len; l.style.strokeDashoffset = len; l.getBoundingClientRect(); l.style.transition = "stroke-dashoffset 2.4s ease-out"; requestAnimationFrame(() => { l.style.strokeDashoffset = 0; }); } }
+  txt(svg, x(40), y(2.43) - 8, "2.43 at the start", "lbl");
+  txt(svg, x(xmax) - 4, y(0.574) - 10, "0.57", "lbl", "end");
+}
+
+/* ---------- index highlight ---------- */
+function index() {
+  const links = [...document.querySelectorAll("#idx a")], map = new Map(links.map(a => [a.getAttribute("href").slice(1), a]));
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { links.forEach(a => a.classList.remove("on")); const a = map.get(e.target.id); if (a) { a.classList.add("on"); a.scrollIntoView({ block: "nearest", inline: "nearest" }); } } }), { rootMargin: "-40% 0px -55% 0px" });
+  document.querySelectorAll("section.step").forEach(s => io.observe(s));
+}
+
+tiles(); pipeline(); arch();
+funnel("funnelC", [["commits replayed", 1567, true], ["sampled", 1000, true], ["drafted with bullets", 557], ["accepted as written", 425], ["whole subject", 395], ["≤ 2,048 tokens", 392]], 1567);
+funnel("funnelF", [["cursors cut", 3200, true], ["≤ 2,048 tokens", 2784]], 3200);
+document.getElementById("repos").innerHTML = REPOS.map(([r, l]) => `<tr><td><code>${r}</code></td><td>${l}</td><td class="n">400</td></tr>`).join("");
+funnel("funnelR", [["reviewed", 395, true], ["not dropped", 375, true], ["passed the app's check, before the fix", 230], ["passed it after the fix", 340]], 395);
+funnel("funnelH", [["written", 301, true], ["pasted-JSON tasks removed", 292, true], ["near an exam case removed", 286, true], ["passed the app's checks", 286]], 301);
+loop(); demo(); memChart(); lossChart(); quality(); latency(); efficiency(); verdict();
+story(); learnDemo(); bothLoss(); ckChart(); fullTable(); verdictBar(); v2Loss(); quality3(); efficiency3(); verdict2(); index();
+</script>
+</body>
+</html>

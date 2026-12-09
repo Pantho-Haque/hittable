@@ -39,7 +39,7 @@ hittable/
 ├── shellapp/              the Go terminal app (its own go.mod)
 │   ├── cmd/hittable/      entry point and CLI commands
 │   ├── internal/          .hit schema, env interpolation, HTTP, document store, git wrapper,
-│   │                      collection import/export, commit-message drafting, model host
+│   │                      collection import/export, commit-message drafting
 │   └── ui/                the Bubble Tea UI: screens, components, theme
 ├── content/docs/          these pages, one markdown file each
 ├── docs/                  requirement specs, such as github-workspace-requirements.md
@@ -80,7 +80,7 @@ make install    # build, install to ~/.local/bin, overwrite every hittable on PA
 make test       # go vet ./... && go test ./... -timeout 300s  (CI also runs -race)
 ```
 
-`make test` passes on a machine with nothing downloaded, no `llama-server` and no network. Tests point `HITTABLE_HOME` at a temp directory and set `HITTABLE_AI=0`. Among them, a frame-overflow test renders every view at seven terminal sizes down to 50×16 and asserts the frame is exactly the terminal's size, because one row too many scrolls the terminal and misaligns every mouse coordinate.
+`make test` passes on a machine with nothing downloaded and no network. Tests point `HITTABLE_HOME` at a temp directory. Among them, a frame-overflow test renders every view at seven terminal sizes down to 50×16 and asserts the frame is exactly the terminal's size, because one row too many scrolls the terminal and misaligns every mouse coordinate.
 
 Useful while debugging the UI:
 

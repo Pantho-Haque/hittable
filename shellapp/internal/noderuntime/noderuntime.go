@@ -28,8 +28,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hittable/shellapp/internal/download"
 	"github.com/hittable/shellapp/internal/hithome"
-	"github.com/hittable/shellapp/internal/llmhost"
 )
 
 // Version is the Node.js LTS installed when the machine has none.
@@ -421,10 +421,10 @@ func installDownload(ctx context.Context, step Step) error {
 	if err := hithome.EnsureDirs(); err != nil {
 		return err
 	}
-	if free := llmhost.FreeDisk(root); free > 0 && free < 4*a.bytes {
+	if free := download.FreeDisk(root); free > 0 && free < 4*a.bytes {
 		return fmt.Errorf("not enough disk space for Node.js: %d MB free, about %d MB needed", free>>20, (4*a.bytes)>>20)
 	}
-	part, err := llmhost.DownloadVerified(ctx, "Node.js "+Version, origin+a.file, a.file, a.bytes, a.sum,
+	part, err := download.Verified(ctx, "Node.js "+Version, origin+a.file, a.file, a.bytes, a.sum,
 		func(_ string, done, total int64) { step("", done, total) })
 	if err != nil {
 		return err
@@ -437,7 +437,7 @@ func installDownload(ctx context.Context, step Step) error {
 	if strings.HasSuffix(a.file, ".zip") {
 		kind = "zip"
 	}
-	if err := llmhost.ExtractArchive(kind, part, stage); err != nil {
+	if err := download.ExtractArchive(kind, part, stage); err != nil {
 		_ = os.RemoveAll(stage)
 		return fmt.Errorf("unpacking Node.js: %w", err)
 	}

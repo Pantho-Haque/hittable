@@ -20,16 +20,10 @@ func TestDirHonoursEnv(t *testing.T) {
 		got  string
 		want string
 	}{
-		{"Runtime", Runtime(), filepath.Join(home, "runtime")},
-		{"RuntimeTag", RuntimeTag("b6981"), filepath.Join(home, "runtime", "b6981")},
-		{"RuntimeCurrent", RuntimeCurrent(), filepath.Join(home, "runtime", "current")},
-		{"Models", Models(), filepath.Join(home, "models")},
-		{"Model", Model("m.gguf"), filepath.Join(home, "models", "m.gguf")},
-		{"Run", Run(), filepath.Join(home, "run")},
-		{"RunFile", RunFile(), filepath.Join(home, "run", "llama.json")},
 		{"Tmp", Tmp(), filepath.Join(home, "tmp")},
 		{"Logs", Logs(), filepath.Join(home, "logs")},
-		{"ConfigPath", ConfigPath(), filepath.Join(home, "config.json")},
+		{"Extensions", Extensions(), filepath.Join(home, "extensions")},
+		{"ExtData", ExtData(), filepath.Join(home, "extdata")},
 	}
 
 	for _, tt := range tests {
@@ -50,10 +44,8 @@ func TestUserDirIsUnderHome(t *testing.T) {
 }
 
 // Under go test, an unset or blank HITTABLE_HOME must never resolve to the
-// developer's real ~/.hittable: that would read their config and start their
-// installed model.
+// developer's real ~/.hittable: that would read and write their real state.
 func TestDirNeverUsesRealHomeInTests(t *testing.T) {
-	t.Setenv("HITTABLE_AI_E2E", "")
 	for _, v := range []string{"", "   "} {
 		t.Setenv(EnvHome, v)
 		got := Dir()
@@ -76,7 +68,7 @@ func TestEnsureDirsIsIdempotent(t *testing.T) {
 		}
 	}
 
-	for _, d := range []string{Dir(), Runtime(), Models(), Run(), Tmp(), Logs()} {
+	for _, d := range []string{Dir(), Tmp(), Logs(), Extensions(), ExtData()} {
 		fi, err := os.Stat(d)
 		if err != nil {
 			t.Fatalf("stat %s: %v", d, err)

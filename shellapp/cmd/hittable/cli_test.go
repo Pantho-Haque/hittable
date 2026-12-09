@@ -17,12 +17,14 @@ import (
 func run(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	t.Setenv("HITTABLE_HOME", t.TempDir())
-	t.Setenv("HITTABLE_AI", "0")
 	flagImport, flagExport, flagOut, flagIcons = "", "", "", "nerd"
+<<<<<<< Updated upstream
 	flagModelYes, flagModelDryRun = false, false
 	flagRunJSON, flagRunVars, flagRunMaxBody = false, nil, 16000
 	flagRunHeaders, flagRunSave, flagRunYes, flagRunBail = false, false, false, false
 	flagMCPAllowProduction = false
+=======
+>>>>>>> Stashed changes
 	// cobra keeps --help / --version set on the command between Executes.
 	var reset func(c *cobra.Command)
 	reset = func(c *cobra.Command) {
@@ -207,7 +209,7 @@ func TestCLIRootBadArgs(t *testing.T) {
 		{"version", "extra"},
 		{"uninstall", "extra"},
 		{"update", "extra"},
-		{"model", "status", "extra"},
+		{"model", "status"}, // removed: there is no model command
 	} {
 		if _, err := run(t, args...); err == nil {
 			t.Errorf("%v: want error", args)
@@ -228,32 +230,18 @@ func TestCLIVersionAndHelp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+<<<<<<< Updated upstream
 	for _, want := range []string{"init", "-i collection.json", "-e postman", "-e insomnia", "model enable", "update", "uninstall", "--icons", "--out", "hittable run", "--json"} {
+=======
+	for _, want := range []string{"init", "-i collection.json", "-e postman", "-e insomnia", "update", "uninstall", "--icons", "--out"} {
+>>>>>>> Stashed changes
 		if !strings.Contains(out, want) {
 			t.Errorf("help missing %q", want)
 		}
 	}
-	out, _ = run(t, "model", "--help")
-	for _, want := range []string{"enable", "status", "disable", "delete"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("model help missing %q", want)
+	for _, gone := range []string{"hittable model", "hittable agent", "HITTABLE_AI"} {
+		if strings.Contains(out, gone) {
+			t.Errorf("help still mentions %q", gone)
 		}
-	}
-}
-
-// The model commands must work on a machine with nothing installed, and
-// never download or start anything.
-func TestCLIModelCommandsWithNothingInstalled(t *testing.T) {
-	out, err := run(t, "model", "status")
-	if err != nil || !strings.Contains(out, "not installed") || !strings.Contains(out, "not running") {
-		t.Errorf("status: %q %v", out, err)
-	}
-	out, err = run(t, "model", "disable")
-	if err != nil || !strings.Contains(out, "was not running") {
-		t.Errorf("disable: %q %v", out, err)
-	}
-	out, err = run(t, "model", "delete", "--yes")
-	if err != nil || !strings.Contains(out, "Nothing installed") {
-		t.Errorf("delete: %q %v", out, err)
 	}
 }

@@ -4,7 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
+
+// ideMode adds the files and history the ide script needs.
+var ideMode bool
 
 // buildFixture creates the project the video is shot in: a small API
 // collection, some notes, and a git repo with history, a second branch, a
@@ -76,6 +80,12 @@ Run a request with ctrl+r and the response lands in the same file.
 		return err
 	}
 
+	if ideMode {
+		if err := ideFiles(root); err != nil {
+			return err
+		}
+	}
+
 	git := func(args ...string) error {
 		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
 		cmd.Env = append(os.Environ(),
@@ -112,6 +122,25 @@ Run a request with ctrl+r and the response lands in the same file.
 		{"branch", "fix/auth-header"},
 	} {
 		if err := git(args...); err != nil {
+			return err
+		}
+	}
+	if ideMode {
+		// A second author on users.ts, so Blame has two commits to group.
+		ts := filepath.Join(root, "src/users.ts")
+		b, err := os.ReadFile(ts)
+		if err != nil {
+			return err
+		}
+		b = []byte(strings.Replace(string(b), "limit = 10)", "limit = 20)", 1))
+		if err := os.WriteFile(ts, b, 0o644); err != nil {
+			return err
+		}
+		cmd := exec.Command("git", "-C", root, "commit", "-qam", "feat: page users 20 at a time")
+		cmd.Env = append(os.Environ(),
+			"GIT_AUTHOR_NAME=Grace", "GIT_AUTHOR_EMAIL=grace@example.com",
+			"GIT_COMMITTER_NAME=Grace", "GIT_COMMITTER_EMAIL=grace@example.com")
+		if err := cmd.Run(); err != nil {
 			return err
 		}
 	}

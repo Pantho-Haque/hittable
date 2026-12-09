@@ -29,7 +29,7 @@ var updateCmd = &cobra.Command{
 
 The download is verified against the release's published SHA-256 before it is
 installed; a mismatch aborts and changes nothing. Your projects and anything
-under ~/.hittable are untouched — a model you have enabled stays enabled.`,
+under ~/.hittable are untouched — installed extensions stay installed.`,
 	Args:          cobra.NoArgs,
 	SilenceUsage:  true,
 	SilenceErrors: true,

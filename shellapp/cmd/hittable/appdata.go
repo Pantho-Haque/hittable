@@ -10,8 +10,8 @@ import (
 
 // appDataDirs lists every directory any version of hittable could have created
 // for its own state — not just the one in use now. Uninstall has to clear all
-// of them: a layout changed between releases would otherwise strand a 2GB
-// model cache that nothing left on the machine knows about.
+// of them: a layout changed between releases would otherwise strand data that
+// nothing left on the machine knows about.
 //
 // Project files (hittable/ folders inside a user's repos) are never touched.
 func appDataDirs() []string {

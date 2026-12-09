@@ -1,0 +1,20 @@
+# Source trees for fill-in-the-middle training data: permissive licences only.
+# repo                         licence      languages
+spf13/cobra                    Apache-2.0   go
+charmbracelet/bubbletea        MIT          go
+charmbracelet/lipgloss         MIT          go
+gin-gonic/gin                  MIT          go
+labstack/echo                  MIT          go
+go-chi/chi                     MIT          go
+urfave/cli                     MIT          go
+expressjs/express              MIT          js
+axios/axios                    MIT          js,ts
+honojs/hono                    MIT          ts
+vercel/swr                     MIT          ts,tsx
+sindresorhus/ky                MIT          ts
+TanStack/query                 MIT          ts,tsx
+trpc/trpc                      MIT          ts
+pallets/flask                  BSD-3-Clause py
+psf/requests                   Apache-2.0   py
+fastapi/fastapi                MIT          py
+encode/httpx                   BSD-3-Clause py

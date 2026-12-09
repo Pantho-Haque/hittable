@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hittable/shellapp/internal/download"
 	"github.com/hittable/shellapp/internal/hithome"
-	"github.com/hittable/shellapp/internal/llmhost"
 )
 
-// Progress reports download progress, as llmhost.Progress does.
-type Progress = llmhost.Progress
+// Progress reports download progress.
+type Progress = download.Progress
 
 // Result describes a finished install.
 type Result struct {
@@ -283,7 +283,7 @@ func downloadRelease(ctx context.Context, rel Release, p Progress) (string, erro
 	if sum == "" {
 		return "", fmt.Errorf("the registry published no checksum for %s %s; refusing an unverifiable download", rel.ID, rel.Version)
 	}
-	return llmhost.DownloadVerified(ctx, label, rel.Download, file, 0, sum, p)
+	return download.Verified(ctx, label, rel.Download, file, 0, sum, p)
 }
 
 // verifySignature checks the registry's Ed25519 signature over the raw
@@ -359,7 +359,7 @@ func (b bytesReaderAt) ReadAt(p []byte, off int64) (int, error) {
 // extension/) into dest, keeping Unix file modes so bundled language-server
 // binaries stay executable. Entries that would escape dest are refused.
 func unpackVSIX(vsix, dest string) error {
-	if err := llmhost.ExtractArchive("zip", vsix, dest); err != nil {
+	if err := download.ExtractArchive("zip", vsix, dest); err != nil {
 		if errors.Is(err, zip.ErrFormat) {
 			return fmt.Errorf("%s is not a .vsix (zip) file", filepath.Base(vsix))
 		}
